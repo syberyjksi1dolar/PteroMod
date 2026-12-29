@@ -3,6 +3,17 @@ package pl.pteromod;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.LinkedHashMap;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
@@ -30,6 +41,8 @@ public final class PteroMod implements ModInitializer {
     private static final long LACIEK_BONUS_COOLDOWN_MS = 60_000L;
     private static final Map<UUID, Long> LACIEK_LAST_BONUS = new HashMap<>();
 
+    private static final List<ActiveCage> ACTIVE_CAGES = new ArrayList<>();
+    public static final Item BUG_NET = registerItem("bug_net", new Item.Properties().stacksTo(1));
     public static final Item KANAPKA = registerKanapka();
     public static final Item LACIEK = registerItem("laciek", new Item.Properties().stacksTo(1));
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
@@ -83,14 +96,90 @@ public final class PteroMod implements ModInitializer {
                 .displayItems((context, output) -> {
                     output.accept(KANAPKA);
                     output.accept(LACIEK);
+                    output.accept(BUG_NET);
                 })
                 .build();
 
         return Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, id, tab);
     }
 
+    private static final class ActiveCage {
+        final ServerLevel level;
+        final Map<BlockPos, BlockState> original = new LinkedHashMap<>();
+        final long expiresAt;
+
+        ActiveCage(ServerLevel level, long expiresAt) {
+            this.level = level;
+            this.expiresAt = expiresAt;
+        }
+    }
+
+    private static void placeCage(ServerLevel level, LivingEntity target) {
+        BlockPos center = target.blockPosition();
+        int minX = center.getX() - 5;
+        int minZ = center.getZ() - 5;
+        int floorY = center.getY() - 1;
+        ActiveCage cage = new ActiveCage(level, level.getGameTime() + 200L);
+
+        // A 10x10 tuff floor, 15-block-high glass walls, and a glass roof
+        // make a 10x10x16 closed enclosure.
+        for (int x = minX; x < minX + 10; x++) {
+            for (int z = minZ; z < minZ + 10; z++) {
+                for (int y = floorY; y <= floorY + 16; y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    cage.original.put(pos, level.getBlockState(pos));
+                    boolean floor = y == floorY;
+                    boolean roof = y == floorY + 16;
+                    boolean wall = x == minX || x == minX + 9 || z == minZ || z == minZ + 9;
+                    if (floor) {
+                        level.setBlock(pos, Blocks.TUFF.defaultBlockState(), 3);
+                    } else if (roof || wall) {
+                        boolean green = ((x + z) & 1) == 0;
+                        level.setBlock(pos, (green ? Blocks.GREEN_STAINED_GLASS : Blocks.GRAY_STAINED_GLASS).defaultBlockState(), 3);
+                    } else {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            }
+        }
+        ACTIVE_CAGES.add(cage);
+    }
+
+    private static void tickCages(MinecraftServer server) {
+        Iterator<ActiveCage> iterator = ACTIVE_CAGES.iterator();
+        while (iterator.hasNext()) {
+            ActiveCage cage = iterator.next();
+            if (server.getLevel(cage.level.dimension()) == null || cage.level.getGameTime() < cage.expiresAt) {
+                continue;
+            }
+            for (Map.Entry<BlockPos, BlockState> entry : cage.original.entrySet()) {
+                cage.level.setBlock(entry.getKey(), entry.getValue(), 3);
+            }
+            iterator.remove();
+        }
+    }
+
     @Override
     public void onInitialize() {
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
+                    || !player.getMainHandItem().is(BUG_NET) || !(entity instanceof LivingEntity target)) {
+                return InteractionResult.PASS;
+            }
+            if (player.getCooldowns().isOnCooldown(BUG_NET)) {
+                player.displayClientMessage(Component.literal("Bug Net: poczekaj na koniec cooldownu."), true);
+                return InteractionResult.FAIL;
+            }
+            if (world instanceof ServerLevel serverLevel) {
+                placeCage(serverLevel, target);
+                player.getCooldowns().addCooldown(BUG_NET, 20 * 120);
+                player.displayClientMessage(Component.literal("Bug Net: klatka aktywna przez 10 sekund!"), true);
+            }
+            return InteractionResult.SUCCESS;
+        });
+
+        ServerTickEvents.END_SERVER_TICK.register(PteroMod::tickCages);
+
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
                     || !player.getMainHandItem().is(LACIEK) || !(entity instanceof LivingEntity target)) {
