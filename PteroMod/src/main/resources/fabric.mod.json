@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "pteromod",
+  "version": "${version}",
+  "name": "Ptero Mod",
+  "description": "Autorskie eventowki i kostiumy. Pierwszy przedmiot: Kanapka.",
+  "authors": [
+    "PteroMod"
+  ],
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "pl.pteromod.PteroMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "26.1.1",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
