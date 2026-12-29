@@ -104,8 +104,13 @@ public final class PteroMod implements ModInitializer {
             long previous = LACIEK_LAST_BONUS.getOrDefault(player.getUUID(), 0L);
             if (now - previous >= LACIEK_BONUS_COOLDOWN_MS) {
                 LACIEK_LAST_BONUS.put(player.getUUID(), now);
-                // Wither I supplies the additional damage over the following five seconds.
+                player.getCooldowns().addCooldown(LACIEK, 20 * 60);
+                // Bonus damage effect is applied for five seconds.
                 target.addEffect(new MobEffectInstance(MobEffects.WITHER, 5 * 20, 0));
+                player.displayClientMessage(Component.literal("Efekty dodatkowe Lacieka: ponownie za 60 s"), true);
+            } else {
+                long remainingSeconds = (LACIEK_BONUS_COOLDOWN_MS - (now - previous) + 999L) / 1000L;
+                player.displayClientMessage(Component.literal("Efekty dodatkowe Lacieka za: " + remainingSeconds + " s"), true);
             }
             return InteractionResult.PASS;
         });
