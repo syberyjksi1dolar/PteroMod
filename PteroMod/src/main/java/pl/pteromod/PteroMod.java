@@ -1,7 +1,7 @@
 package pl.pteromod;
 
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -58,10 +58,10 @@ public final class PteroMod implements ModInitializer {
 
     private static CreativeModeTab registerPrzedmiotyTab() {
         Identifier id = Identifier.fromNamespaceAndPath(MOD_ID, "przedmioty");
-        CreativeModeTab tab = FabricItemGroup.builder()
+        CreativeModeTab tab = FabricCreativeModeTab.builder()
                 .icon(() -> new ItemStack(KANAPKA))
-                .displayName(Component.translatable("itemGroup.pteromod.przedmioty"))
-                .entries((context, entries) -> entries.accept(KANAPKA))
+                .title(Component.translatable("creativeTab.pteromod.przedmioty"))
+                .displayItems((context, output) -> output.accept(KANAPKA))
                 .build();
 
         return Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, id, tab);
