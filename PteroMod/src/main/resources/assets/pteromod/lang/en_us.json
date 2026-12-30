@@ -4,5 +4,6 @@
   "creativeTab.pteromod.przedmioty": "Items",
   "item.pteromod.piorun_wladcy": "Piorun Władcy",
   "item.pteromod.skarbonka": "Skarbonka",
-  "item.pteromod.laptop": "Laptop"
+  "item.pteromod.laptop": "Laptop",
+  "block.pteromod.ziemia": "Earth"
 }

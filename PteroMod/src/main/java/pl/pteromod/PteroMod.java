@@ -14,6 +14,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.particles.ParticleTypes;
 
@@ -47,6 +51,7 @@ public final class PteroMod implements ModInitializer {
     private static final Map<UUID, Long> LACIEK_LAST_BONUS = new HashMap<>();
     private static final Map<UUID, Long> PAD_PS5_SCALE_EXPIRY = new HashMap<>();
     private static final Identifier PAD_PS5_SCALE_MODIFIER = Identifier.fromNamespaceAndPath(MOD_ID, "pad_ps5_scale");
+    private static final List<EarthCage> EARTH_CAGES = new ArrayList<>();
 
     private static final List<ActiveCage> ACTIVE_CAGES = new ArrayList<>();
     private static final List<PiorunStorm> ACTIVE_PIORUNS = new ArrayList<>();
@@ -61,7 +66,94 @@ public final class PteroMod implements ModInitializer {
     public static final Item MAKARON_WODNY = registerItem("makaron_wodny", new Item.Properties().stacksTo(1));
     public static final Item LAPTOP = registerItem("laptop", new Item.Properties().stacksTo(1));
     public static final Item PAD_PS5 = registerItem("pad_ps5", new Item.Properties().stacksTo(1));
+    public static final Block ZIEMIA_BLOCK = registerEarthBlock();
+    public static final Item ZIEMIA = registerEarthBlockItem();
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
+
+
+    private static Block registerEarthBlock() {
+        ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(MOD_ID, "ziemia"));
+        return Registry.register(BuiltInRegistries.BLOCK, key, new EarthBlock(BlockBehaviour.Properties.of().strength(50.0F, 1200.0F).setId(key)));
+    }
+
+    private static Item registerEarthBlockItem() {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, "ziemia"));
+        return Registry.register(BuiltInRegistries.ITEM, key, new BlockItem(ZIEMIA_BLOCK, new Item.Properties().setId(key)));
+    }
+
+    private static final class EarthBlock extends Block {
+        EarthBlock(BlockBehaviour.Properties properties) { super(properties); }
+        @Override
+        public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+            super.setPlacedBy(level, pos, state, placer, stack);
+            if (level instanceof ServerLevel serverLevel && placer instanceof Player player) createEarthCage(serverLevel, pos, player);
+        }
+    }
+
+    private static final class EarthCage {
+        final ServerLevel level;
+        final BlockPos trigger;
+        final UUID owner;
+        final int minX, maxX, minZ, maxZ, minY, maxY;
+        final Map<BlockPos, BlockState> original = new LinkedHashMap<>();
+        final List<BlockPos> protectedBlocks = new ArrayList<>();
+        EarthCage(ServerLevel level, BlockPos trigger, Player owner) {
+            this.level = level; this.trigger = trigger.immutable(); this.owner = owner.getUUID();
+            minX = trigger.getX() - 5; maxX = minX + 9; minZ = trigger.getZ() - 5; maxZ = minZ + 9;
+            minY = trigger.getY(); maxY = minY + 5;
+        }
+    }
+
+    private static void createEarthCage(ServerLevel level, BlockPos trigger, Player owner) {
+        EarthCage cage = new EarthCage(level, trigger, owner);
+        for (int x = cage.minX; x <= cage.maxX; x++) for (int z = cage.minZ; z <= cage.maxZ; z++) {
+            for (int y = cage.minY; y <= cage.maxY; y++) {
+                BlockPos p = new BlockPos(x, y, z);
+                if (p.equals(trigger)) continue;
+                boolean floor = y == cage.minY, roof = y == cage.maxY;
+                boolean wall = x == cage.minX || x == cage.maxX || z == cage.minZ || z == cage.maxZ;
+                BlockState replacement = floor ? Blocks.BLACK_TERRACOTTA.defaultBlockState()
+                        : roof ? Blocks.BARRIER.defaultBlockState()
+                        : wall ? Blocks.BLACK_STAINED_GLASS.defaultBlockState()
+                        : Blocks.AIR.defaultBlockState();
+                cage.original.put(p, level.getBlockState(p));
+                level.setBlock(p, replacement, 3);
+                if (floor || roof || wall) cage.protectedBlocks.add(p);
+            }
+        }
+        owner.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, -1, 2, false, false, true));
+        owner.addEffect(new MobEffectInstance(MobEffects.STRENGTH, -1, 0, false, false, true));
+        owner.addEffect(new MobEffectInstance(MobEffects.HASTE, -1, 2, false, false, true));
+        owner.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, -1, 4, false, false, true));
+        EARTH_CAGES.add(cage);
+        owner.sendSystemMessage(Component.literal("Ziemia: klatka aktywna!"));
+    }
+
+    private static void removeEarthCage(EarthCage cage, MinecraftServer server) {
+        for (Map.Entry<BlockPos, BlockState> e : cage.original.entrySet()) cage.level.setBlock(e.getKey(), e.getValue(), 3);
+        Player owner = server.getPlayerList().getPlayer(cage.owner);
+        if (owner != null) {
+            owner.removeEffect(MobEffects.MOVEMENT_SPEED); owner.removeEffect(MobEffects.STRENGTH);
+            owner.removeEffect(MobEffects.HASTE); owner.removeEffect(MobEffects.FIRE_RESISTANCE);
+            owner.sendSystemMessage(Component.literal("Ziemia: klatka została zniszczona, efekty usunięte."));
+        }
+        EARTH_CAGES.remove(cage);
+    }
+
+    private static void tickEarthCages(MinecraftServer server) {
+        for (EarthCage cage : new ArrayList<>(EARTH_CAGES)) {
+            if (server.getLevel(cage.level.dimension()) == null || !cage.level.getBlockState(cage.trigger).is(ZIEMIA_BLOCK)) {
+                removeEarthCage(cage, server); continue;
+            }
+            for (Player p : cage.level.players()) {
+                double x = p.getX(), y = p.getY(), z = p.getZ();
+                if (x < cage.minX + 1.05 || x > cage.maxX - 0.05 || z < cage.minZ + 1.05 || z > cage.maxZ - 0.05
+                        || y < cage.minY + 0.1 || y > cage.maxY - 0.2) {
+                    p.teleportTo(cage.trigger.getX() + 0.5, cage.minY + 1.0, cage.trigger.getZ() + 0.5);
+                }
+            }
+        }
+    }
 
     private static Item registerItem(String name, Item.Properties properties) {
         ResourceKey<Item> key = ResourceKey.create(
@@ -132,6 +224,7 @@ public final class PteroMod implements ModInitializer {
                     output.accept(MAKARON_WODNY);
                     output.accept(LAPTOP);
                     output.accept(PAD_PS5);
+                    output.accept(ZIEMIA);
                 })
                 .build();
 
@@ -400,6 +493,7 @@ public final class PteroMod implements ModInitializer {
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             tickCages(server);
+            tickEarthCages(server);
             tickPioruns(server);
             tickWaterNoodles(server);
             Iterator<Map.Entry<UUID, Long>> scaleIterator = PAD_PS5_SCALE_EXPIRY.entrySet().iterator();
@@ -421,6 +515,12 @@ public final class PteroMod implements ModInitializer {
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
             if (!(world instanceof ServerLevel serverLevel)) {
                 return true;
+            }
+            for (EarthCage cage : new ArrayList<>(EARTH_CAGES)) {
+                if (cage.level == serverLevel && !cage.trigger.equals(pos) && cage.protectedBlocks.contains(pos)) {
+                    player.sendSystemMessage(Component.literal("Ziemia: elementów klatki nie można niszczyć."));
+                    return false;
+                }
             }
             for (ActiveCage cage : ACTIVE_CAGES) {
                 if (cage.level == serverLevel && cage.original.containsKey(pos)) {
