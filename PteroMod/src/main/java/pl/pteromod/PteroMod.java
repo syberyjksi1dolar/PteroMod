@@ -187,7 +187,7 @@ public final class PteroMod implements ModInitializer {
                                 center.getZ() + 0.5 + Math.sin(angle),
                                 8, 0.12, 0.18, 0.12, 0.01);
                     }
-                    storm.target.setSecondsOnFire(3);
+                    storm.target.setRemainingFireTicks(60);
                     storm.fireExpires = now + 60L;
                 }
             }
