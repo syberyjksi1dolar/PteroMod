@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.particles.ParticleTypes;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
@@ -43,11 +44,13 @@ public final class PteroMod implements ModInitializer {
     private static final Map<UUID, Long> LACIEK_LAST_BONUS = new HashMap<>();
 
     private static final List<ActiveCage> ACTIVE_CAGES = new ArrayList<>();
+    private static final List<PiorunStorm> ACTIVE_PIORUNS = new ArrayList<>();
     public static final Item BUG_NET = registerItem("bug_net", new Item.Properties().stacksTo(1));
     public static final Item KANAPKA = registerKanapka();
     public static final Item LACIEK = registerItem("laciek", new Item.Properties().stacksTo(1));
     public static final Item MEDAL = registerItem("medal", new Item.Properties().stacksTo(1));
     public static final Item TURBO_NEMOS = registerItem("turbo_nemos", new Item.Properties().stacksTo(1));
+    public static final Item PIORUN_WLADCY = registerItem("piorun_wladcy", new Item.Properties().stacksTo(1));
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
 
     private static Item registerItem(String name, Item.Properties properties) {
@@ -102,6 +105,7 @@ public final class PteroMod implements ModInitializer {
                     output.accept(BUG_NET);
                     output.accept(MEDAL);
                     output.accept(TURBO_NEMOS);
+                    output.accept(PIORUN_WLADCY);
                 })
                 .build();
 
@@ -116,6 +120,77 @@ public final class PteroMod implements ModInitializer {
         ActiveCage(ServerLevel level, long expiresAt) {
             this.level = level;
             this.expiresAt = expiresAt;
+        }
+    }
+
+    private static final class PiorunStorm {
+        final ServerLevel level;
+        final LivingEntity target;
+        final Map<BlockPos, BlockState> originalFire = new LinkedHashMap<>();
+        int strikes = 0;
+        long nextStrike;
+        long fireExpires = -1L;
+
+        PiorunStorm(ServerLevel level, LivingEntity target) {
+            this.level = level;
+            this.target = target;
+            this.nextStrike = level.getGameTime();
+        }
+    }
+
+    private static void tickPioruns(MinecraftServer server) {
+        Iterator<PiorunStorm> iterator = ACTIVE_PIORUNS.iterator();
+        while (iterator.hasNext()) {
+            PiorunStorm storm = iterator.next();
+            long now = storm.level.getGameTime();
+            if (server.getLevel(storm.level.dimension()) == null) {
+                iterator.remove();
+                continue;
+            }
+
+            if (storm.strikes < 5 && now >= storm.nextStrike) {
+                if (storm.target.isAlive()) {
+                    storm.target.hurt(storm.level.damageSources().lightningBolt(), 4.0F);
+                    storm.level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                            storm.target.getX(), storm.target.getY() + 1.0, storm.target.getZ(),
+                            28, 0.45, 0.8, 0.45, 0.08);
+                }
+                storm.strikes++;
+                storm.nextStrike += 20L;
+
+                if (storm.strikes == 5) {
+                    BlockPos center = storm.target.blockPosition();
+                    // Nine fire blocks form the 3x3 hazard; two extra flame bursts
+                    // make the requested eleven visible fire points.
+                    for (int dx = -1; dx <= 1; dx++) {
+                        for (int dz = -1; dz <= 1; dz++) {
+                            BlockPos pos = center.offset(dx, 0, dz);
+                            BlockState old = storm.level.getBlockState(pos);
+                            if (old.isAir()) {
+                                storm.originalFire.put(pos, old);
+                                storm.level.setBlock(pos, Blocks.FIRE.defaultBlockState(), 3);
+                            }
+                        }
+                    }
+                    for (int i = 0; i < 11; i++) {
+                        double angle = (Math.PI * 2.0 * i) / 11.0;
+                        storm.level.sendParticles(ParticleTypes.FLAME,
+                                center.getX() + 0.5 + Math.cos(angle),
+                                center.getY() + 0.25,
+                                center.getZ() + 0.5 + Math.sin(angle),
+                                8, 0.12, 0.18, 0.12, 0.01);
+                    }
+                    storm.target.setSecondsOnFire(3);
+                    storm.fireExpires = now + 60L;
+                }
+            }
+
+            if (storm.fireExpires >= 0L && now >= storm.fireExpires) {
+                for (Map.Entry<BlockPos, BlockState> entry : storm.originalFire.entrySet()) {
+                    storm.level.setBlock(entry.getKey(), entry.getValue(), 3);
+                }
+                iterator.remove();
+            }
         }
     }
 
@@ -246,7 +321,10 @@ public final class PteroMod implements ModInitializer {
             return InteractionResult.SUCCESS;
         });
 
-        ServerTickEvents.END_SERVER_TICK.register(PteroMod::tickCages);
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            tickCages(server);
+            tickPioruns(server);
+        });
 
         // A creative player can remove an active cage by breaking any one of its blocks.
         // The whole temporary structure is restored immediately and the trapped target is freed.
@@ -272,6 +350,24 @@ public final class PteroMod implements ModInitializer {
                 }
             }
             return true;
+        });
+
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
+                    || !player.getMainHandItem().is(PIORUN_WLADCY) || !(entity instanceof LivingEntity target)) {
+                return InteractionResult.PASS;
+            }
+            if (player.getCooldowns().isOnCooldown(player.getMainHandItem())) {
+                player.sendSystemMessage(Component.literal("Piorun Władcy: poczekaj na koniec cooldownu."));
+                return InteractionResult.FAIL;
+            }
+            if (world instanceof ServerLevel serverLevel) {
+                player.swing(hand);
+                ACTIVE_PIORUNS.add(new PiorunStorm(serverLevel, target));
+                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "piorun_wladcy"), 20 * 180);
+                player.sendSystemMessage(Component.literal("Piorun Władcy: burza nadciąga!"));
+            }
+            return InteractionResult.SUCCESS;
         });
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
