@@ -157,11 +157,22 @@ public final class PteroMod implements ModInitializer {
         Iterator<ActiveCage> iterator = ACTIVE_CAGES.iterator();
         while (iterator.hasNext()) {
             ActiveCage cage = iterator.next();
-            if (server.getLevel(cage.level.dimension()) == null || cage.level.getGameTime() < cage.expiresAt) {
+            if (server.getLevel(cage.level.dimension()) == null) {
+                iterator.remove();
                 continue;
             }
-            restoreCage(cage);
-            iterator.remove();
+
+            // Creative players trapped inside an active cage are freed automatically.
+            // This server-side check avoids relying on the normal block-breaking event.
+            boolean creativeInside = server.getPlayerList().getPlayers().stream().anyMatch(player ->
+                    player.level() == cage.level
+                            && player.getAbilities().instabuild
+                            && cage.original.containsKey(player.blockPosition()));
+
+            if (creativeInside || cage.level.getGameTime() >= cage.expiresAt) {
+                restoreCage(cage);
+                iterator.remove();
+            }
         }
     }
 
