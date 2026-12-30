@@ -66,6 +66,11 @@ public final class PteroMod implements ModInitializer {
     public static final Item MAKARON_WODNY = registerItem("makaron_wodny", new Item.Properties().stacksTo(1));
     public static final Item LAPTOP = registerItem("laptop", new Item.Properties().stacksTo(1));
     public static final Item PAD_PS5 = registerItem("pad_ps5", new Item.Properties().stacksTo(1));
+    public static final Item SIEKIERA_PTERODAKTYLA = registerItem("siekiera_pterodaktyla", new Item.Properties().stacksTo(1));
+    public static final Item BALONIK = registerItem("balonik", new Item.Properties().stacksTo(16));
+    public static final Item NIEBIESKA_BUTELKA = registerItem("niebieska_butelka", new Item.Properties().stacksTo(64));
+    public static final Item CZASZKA_SZCZESCIA = registerItem("czaszka_szczescia", new Item.Properties().stacksTo(16));
+    public static final Item BOMBA_MIKOLAJA = registerItem("bomba_mikolaja", new Item.Properties().stacksTo(64));
     public static final Block ZIEMIA_BLOCK = registerEarthBlock();
     public static final Item ZIEMIA = registerEarthBlockItem();
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
@@ -225,6 +230,11 @@ public final class PteroMod implements ModInitializer {
                     output.accept(LAPTOP);
                     output.accept(PAD_PS5);
                     output.accept(ZIEMIA);
+                    output.accept(SIEKIERA_PTERODAKTYLA);
+                    output.accept(BALONIK);
+                    output.accept(NIEBIESKA_BUTELKA);
+                    output.accept(CZASZKA_SZCZESCIA);
+                    output.accept(BOMBA_MIKOLAJA);
                 })
                 .build();
 
