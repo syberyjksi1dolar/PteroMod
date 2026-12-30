@@ -189,6 +189,17 @@ public final class PteroMod implements ModInitializer {
         }
     }
 
+    private static void strikePiorun(PiorunStorm storm) {
+        if (storm.target.isAlive()) {
+            storm.target.hurt(storm.level.damageSources().lightningBolt(), 4.0F);
+            storm.level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                    storm.target.getX(), storm.target.getY() + 1.0, storm.target.getZ(),
+                    28, 0.45, 0.8, 0.45, 0.08);
+        }
+        storm.strikes++;
+        storm.nextStrike = storm.level.getGameTime() + 20L;
+    }
+
     private static void tickPioruns(MinecraftServer server) {
         Iterator<PiorunStorm> iterator = ACTIVE_PIORUNS.iterator();
         while (iterator.hasNext()) {
@@ -200,15 +211,7 @@ public final class PteroMod implements ModInitializer {
             }
 
             if (storm.strikes < 5 && now >= storm.nextStrike) {
-                if (storm.target.isAlive()) {
-                    storm.target.hurt(storm.level.damageSources().lightningBolt(), 4.0F);
-                    storm.level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                            storm.target.getX(), storm.target.getY() + 1.0, storm.target.getZ(),
-                            28, 0.45, 0.8, 0.45, 0.08);
-                }
-                storm.strikes++;
-                storm.nextStrike += 20L;
-
+                strikePiorun(storm);
                 if (storm.strikes == 5) {
                     BlockPos center = storm.target.blockPosition();
                     // Nine fire blocks form the 3x3 hazard; two extra flame bursts
@@ -378,27 +381,16 @@ public final class PteroMod implements ModInitializer {
             tickWaterNoodles(server);
         });
 
-        // A creative player can remove an active cage by breaking any one of its blocks.
-        // The whole temporary structure is restored immediately and the trapped target is freed.
+        // Active Bug Net cages cannot be dismantled one block at a time in creative mode.
+        // They remain intact until their normal timer expires.
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
-            if (!(world instanceof ServerLevel serverLevel) || !player.getAbilities().instabuild) {
+            if (!(world instanceof ServerLevel serverLevel)) {
                 return true;
             }
-
-            Iterator<ActiveCage> cages = ACTIVE_CAGES.iterator();
-            while (cages.hasNext()) {
-                ActiveCage cage = cages.next();
+            for (ActiveCage cage : ACTIVE_CAGES) {
                 if (cage.level == serverLevel && cage.original.containsKey(pos)) {
-                    // Restore every original block except the block the creative player
-                    // is currently breaking. Returning true lets Minecraft finish that break.
-                    for (Map.Entry<BlockPos, BlockState> entry : cage.original.entrySet()) {
-                        if (!entry.getKey().equals(pos)) {
-                            cage.level.setBlock(entry.getKey(), entry.getValue(), 3);
-                        }
-                    }
-                    cages.remove();
-                    player.sendSystemMessage(Component.literal("Bug Net: klatka została zniszczona w trybie kreatywnym."));
-                    return true;
+                    player.sendSystemMessage(Component.literal("Bug Net: klatka jest tymczasowa i nie można jej rozebrać."));
+                    return false;
                 }
             }
             return true;
@@ -415,7 +407,9 @@ public final class PteroMod implements ModInitializer {
             }
             if (world instanceof ServerLevel serverLevel) {
                 player.swing(hand);
-                ACTIVE_PIORUNS.add(new PiorunStorm(serverLevel, target));
+                PiorunStorm storm = new PiorunStorm(serverLevel, target);
+                ACTIVE_PIORUNS.add(storm);
+                strikePiorun(storm);
                 player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "piorun_wladcy"), 20 * 180);
                 player.sendSystemMessage(Component.literal("Piorun Władcy: burza nadciąga!"));
             }
@@ -424,7 +418,27 @@ public final class PteroMod implements ModInitializer {
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
-                    || !player.getMainHandItem().is(LACIEK) || !(entity instanceof LivingEntity target)) {
+                    || !(entity instanceof LivingEntity target)) {
+                return InteractionResult.PASS;
+            }
+
+            if (player.getMainHandItem().is(MAKARON_WODNY)) {
+                if (!(target instanceof Player noodleTarget)) {
+                    return InteractionResult.PASS;
+                }
+                if (player.getCooldowns().isOnCooldown(player.getMainHandItem())) {
+                    return InteractionResult.FAIL;
+                }
+                noodleTarget.hurt(world.damageSources().playerAttack(player), 9.5F);
+                if (world instanceof ServerLevel serverLevel) {
+                    ACTIVE_WATER_NOODLES.add(new WaterNoodleEffect(serverLevel, noodleTarget));
+                }
+                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "makaron_wodny"), 20 * 5);
+                player.sendSystemMessage(Component.literal("Makaron Wodny: efekt wodny nałożony!"));
+                return InteractionResult.SUCCESS;
+            }
+
+            if (!player.getMainHandItem().is(LACIEK)) {
                 return InteractionResult.PASS;
             }
 
