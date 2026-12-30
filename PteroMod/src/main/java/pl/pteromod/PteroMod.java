@@ -33,6 +33,7 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SnowballItem;
 import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
@@ -353,6 +354,23 @@ public final class PteroMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
+                    || !player.getMainHandItem().is(MEDAL) || !(entity instanceof LivingEntity target)) {
+                return InteractionResult.PASS;
+            }
+            if (world instanceof ServerLevel serverLevel) {
+                target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 3 * 20, 255));
+                if (target instanceof Player caughtPlayer) {
+                    caughtPlayer.getCooldowns().addCooldown(Items.ENDER_PEARL, 10 * 20);
+                    caughtPlayer.getCooldowns().addCooldown(Items.FIREWORK_ROCKET, 20 * 20);
+                    caughtPlayer.stopFallFlying();
+                }
+                player.sendSystemMessage(Component.literal("Medal: cel unieruchomiony!"));
+            }
+            return InteractionResult.SUCCESS;
+        });
+
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
                     || !(player.getMainHandItem().is(BUG_NET) || player.getMainHandItem().is(TURBO_NEMOS)) || !(entity instanceof LivingEntity target)) {
