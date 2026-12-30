@@ -47,6 +47,7 @@ public final class PteroMod implements ModInitializer {
     public static final Item KANAPKA = registerKanapka();
     public static final Item LACIEK = registerItem("laciek", new Item.Properties().stacksTo(1));
     public static final Item MEDAL = registerItem("medal", new Item.Properties().stacksTo(1));
+    public static final Item TURBO_NEMOS = registerItem("turbo_nemos", new Item.Properties().stacksTo(1));
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
 
     private static Item registerItem(String name, Item.Properties properties) {
@@ -100,6 +101,7 @@ public final class PteroMod implements ModInitializer {
                     output.accept(LACIEK);
                     output.accept(BUG_NET);
                     output.accept(MEDAL);
+                    output.accept(TURBO_NEMOS);
                 })
                 .build();
 
@@ -147,6 +149,58 @@ public final class PteroMod implements ModInitializer {
         ACTIVE_CAGES.add(cage);
     }
 
+    private static void placeTurboNemos(ServerLevel level, LivingEntity target) {
+        BlockPos center = target.blockPosition();
+        int minX = center.getX() - 3;
+        int minZ = center.getZ() - 3;
+        int baseY = center.getY() - 1;
+        Map<BlockPos, BlockState> original = new LinkedHashMap<>();
+
+        // 6x6 footprint, 7 blocks tall. The two adjacent front openings
+        // are each 2 blocks wide: one is 2 blocks high, the other 3.
+        for (int x = minX; x < minX + 6; x++) {
+            for (int z = minZ; z < minZ + 6; z++) {
+                for (int y = baseY; y < baseY + 7; y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    boolean boundary = x == minX || x == minX + 5 || z == minZ || z == minZ + 5
+                            || y == baseY || y == baseY + 6;
+                    if (!boundary) continue;
+
+                    // Front side is z == minZ. Two neighbouring 2-wide entrances.
+                    boolean firstOpening = z == minZ && x >= minX + 1 && x <= minX + 2
+                            && y >= baseY + 1 && y <= baseY + 2;
+                    boolean secondOpening = z == minZ && x >= minX + 3 && x <= minX + 4
+                            && y >= baseY + 1 && y <= baseY + 3;
+                    if (firstOpening || secondOpening) continue;
+
+                    original.put(pos, level.getBlockState(pos));
+                    level.setBlock(pos, Blocks.OBSIDIAN.defaultBlockState(), 3);
+                }
+            }
+        }
+
+        // Cobwebs above and below the taller opening; levers flank the shorter opening
+        // at its lower and upper edges, and the taller opening has a centre lever.
+        BlockPos webBottom = new BlockPos(minX + 3, baseY + 1, minZ);
+        BlockPos webTop = new BlockPos(minX + 3, baseY + 5, minZ);
+        original.put(webBottom, level.getBlockState(webBottom));
+        original.put(webTop, level.getBlockState(webTop));
+        level.setBlock(webBottom, Blocks.COBWEB.defaultBlockState(), 3);
+        level.setBlock(webTop, Blocks.COBWEB.defaultBlockState(), 3);
+
+        BlockPos leverLow = new BlockPos(minX + 1, baseY + 1, minZ);
+        BlockPos leverHigh = new BlockPos(minX + 1, baseY + 2, minZ);
+        BlockPos leverTall = new BlockPos(minX + 4, baseY + 2, minZ);
+        for (BlockPos pos : List.of(leverLow, leverHigh, leverTall)) {
+            original.put(pos, level.getBlockState(pos));
+            level.setBlock(pos, Blocks.LEVER.defaultBlockState(), 3);
+        }
+
+        ACTIVE_CAGES.add(new ActiveCage(level, level.getGameTime() + 20L * 30L) {{
+            original.putAll(original);
+        }});
+    }
+
     private static void restoreCage(ActiveCage cage) {
         for (Map.Entry<BlockPos, BlockState> entry : cage.original.entrySet()) {
             cage.level.setBlock(entry.getKey(), entry.getValue(), 3);
@@ -172,7 +226,7 @@ public final class PteroMod implements ModInitializer {
     public void onInitialize() {
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
-                    || !player.getMainHandItem().is(BUG_NET) || !(entity instanceof LivingEntity target)) {
+                    || !(player.getMainHandItem().is(BUG_NET) || player.getMainHandItem().is(TURBO_NEMOS)) || !(entity instanceof LivingEntity target)) {
                 return InteractionResult.PASS;
             }
             if (player.getCooldowns().isOnCooldown(player.getMainHandItem())) {
@@ -180,9 +234,14 @@ public final class PteroMod implements ModInitializer {
                 return InteractionResult.FAIL;
             }
             if (world instanceof ServerLevel serverLevel) {
-                placeCage(serverLevel, target);
-                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "bug_net"), 20 * 120);
-                player.sendSystemMessage(Component.literal("Bug Net: klatka aktywna przez 10 sekund!"));
+                if (player.getMainHandItem().is(TURBO_NEMOS)) {
+                    placeTurboNemos(serverLevel, target);
+                    player.sendSystemMessage(Component.literal("TURBO NEMOS: obsydianowa pułapka aktywna!"));
+                } else {
+                    placeCage(serverLevel, target);
+                    player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "bug_net"), 20 * 120);
+                    player.sendSystemMessage(Component.literal("Bug Net: klatka aktywna przez 10 sekund!"));
+                }
             }
             return InteractionResult.SUCCESS;
         });
