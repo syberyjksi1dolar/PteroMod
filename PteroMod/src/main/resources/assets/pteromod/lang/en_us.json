@@ -5,11 +5,13 @@
   "item.pteromod.piorun_wladcy": "Piorun Władcy",
   "item.pteromod.skarbonka": "Skarbonka",
   "item.pteromod.laptop": "Laptop",
-  "block.pteromod.ziemia": "Earth"
-,
+  "block.pteromod.ziemia": "Earth",
   "item.pteromod.siekiera_pterodaktyla": "Pterodactyl Axe",
   "item.pteromod.balonik": "Balloon",
   "item.pteromod.niebieska_butelka": "Blue Bottle",
   "item.pteromod.czaszka_szczescia": "Lucky Skull",
-  "item.pteromod.bomba_mikolaja": "Santa Bomb"
+  "item.pteromod.bomba_mikolaja": "Santa Bomb",
+  "item.pteromod.swiateczny_barszcz": "Christmas Borscht",
+  "item.pteromod.swiateczny_piernik": "Christmas Gingerbread",
+  "item.pteromod.swiateczna_rozga": "Christmas Wand"
 }
