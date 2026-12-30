@@ -8,6 +8,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.LinkedHashMap;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -146,6 +147,12 @@ public final class PteroMod implements ModInitializer {
         ACTIVE_CAGES.add(cage);
     }
 
+    private static void restoreCage(ActiveCage cage) {
+        for (Map.Entry<BlockPos, BlockState> entry : cage.original.entrySet()) {
+            cage.level.setBlock(entry.getKey(), entry.getValue(), 3);
+        }
+    }
+
     private static void tickCages(MinecraftServer server) {
         Iterator<ActiveCage> iterator = ACTIVE_CAGES.iterator();
         while (iterator.hasNext()) {
@@ -153,9 +160,7 @@ public final class PteroMod implements ModInitializer {
             if (server.getLevel(cage.level.dimension()) == null || cage.level.getGameTime() < cage.expiresAt) {
                 continue;
             }
-            for (Map.Entry<BlockPos, BlockState> entry : cage.original.entrySet()) {
-                cage.level.setBlock(entry.getKey(), entry.getValue(), 3);
-            }
+            restoreCage(cage);
             iterator.remove();
         }
     }
@@ -180,6 +185,26 @@ public final class PteroMod implements ModInitializer {
         });
 
         ServerTickEvents.END_SERVER_TICK.register(PteroMod::tickCages);
+
+        // A creative player can remove an active cage by breaking any one of its blocks.
+        // The whole temporary structure is restored immediately and the trapped target is freed.
+        PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
+            if (!(world instanceof ServerLevel serverLevel) || !player.getAbilities().instabuild) {
+                return true;
+            }
+
+            Iterator<ActiveCage> cages = ACTIVE_CAGES.iterator();
+            while (cages.hasNext()) {
+                ActiveCage cage = cages.next();
+                if (cage.level == serverLevel && cage.original.containsKey(pos)) {
+                    restoreCage(cage);
+                    cages.remove();
+                    player.sendSystemMessage(Component.literal("Bug Net: klatka została zniszczona w trybie kreatywnym."));
+                    return false;
+                }
+            }
+            return true;
+        });
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
