@@ -499,7 +499,7 @@ public final class PteroMod implements ModInitializer {
                     || !player.getMainHandItem().is(PAD_PS5) || !(entity instanceof LivingEntity)) {
                 return InteractionResult.PASS;
             }
-            if (player.getCooldowns().isOnCooldown(PAD_PS5)) {
+            if (player.getCooldowns().isOnCooldown(player.getMainHandItem())) {
                 return InteractionResult.FAIL;
             }
             player.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 5 * 20, 1));
@@ -507,7 +507,7 @@ public final class PteroMod implements ModInitializer {
             player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 5 * 20, 2));
             var scaleAttribute = player.getAttribute(Attributes.SCALE);
             if (scaleAttribute != null) {
-                scaleAttribute.addOrReplaceTransientModifier(new AttributeModifier(
+                scaleAttribute.addTransientModifier(new AttributeModifier(
                         PAD_PS5_SCALE_MODIFIER, -0.75, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
                 PAD_PS5_SCALE_EXPIRY.put(player.getUUID(), player.level().getGameTime() + 20 * 20L);
             }
