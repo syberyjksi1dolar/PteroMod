@@ -469,7 +469,7 @@ public final class PteroMod implements ModInitializer {
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
                     || !player.getMainHandItem().is(LAPTOP)) return InteractionResult.PASS;
-            if (player.getCooldowns().isOnCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "laptop_freeze"))) {
+            if (player.getCooldowns().isOnCooldown(player.getMainHandItem())) {
                 return InteractionResult.FAIL;
             }
             if (world instanceof ServerLevel serverLevel) {
