@@ -121,7 +121,7 @@ public final class PteroMod implements ModInitializer {
                 if (floor || roof || wall) cage.protectedBlocks.add(p);
             }
         }
-        owner.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, -1, 2, false, false, true));
+        owner.addEffect(new MobEffectInstance(MobEffects.SPEED, -1, 2, false, false, true));
         owner.addEffect(new MobEffectInstance(MobEffects.STRENGTH, -1, 0, false, false, true));
         owner.addEffect(new MobEffectInstance(MobEffects.HASTE, -1, 2, false, false, true));
         owner.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, -1, 4, false, false, true));
@@ -133,7 +133,7 @@ public final class PteroMod implements ModInitializer {
         for (Map.Entry<BlockPos, BlockState> e : cage.original.entrySet()) cage.level.setBlock(e.getKey(), e.getValue(), 3);
         Player owner = server.getPlayerList().getPlayer(cage.owner);
         if (owner != null) {
-            owner.removeEffect(MobEffects.MOVEMENT_SPEED); owner.removeEffect(MobEffects.STRENGTH);
+            owner.removeEffect(MobEffects.SPEED); owner.removeEffect(MobEffects.STRENGTH);
             owner.removeEffect(MobEffects.HASTE); owner.removeEffect(MobEffects.FIRE_RESISTANCE);
             owner.sendSystemMessage(Component.literal("Ziemia: klatka została zniszczona, efekty usunięte."));
         }
