@@ -67,6 +67,17 @@ public final class PteroMod implements ModInitializer {
     private static final Map<UUID, Long> ICE_SWORD_FREEZE_COOLDOWN = new HashMap<>();
     private static final Map<UUID, PawnState> PAWN_TARGETS = new HashMap<>();
     private static final Map<UUID, Long> PAWN_COOLDOWNS = new HashMap<>();
+    private static final Map<UUID, Long> BANANA_ATTACK_COOLDOWNS = new HashMap<>();
+    private static final Map<UUID, BananaGrowthState> BANANA_GROWTHS = new HashMap<>();
+    private static final Identifier BANANA_SCALE_MODIFIER = Identifier.fromNamespaceAndPath(MOD_ID, "banana_growth");
+    private static final class BananaGrowthState {
+        final LivingEntity target;
+        final ServerLevel level;
+        final long expiresAt;
+        BananaGrowthState(LivingEntity target, ServerLevel level, long expiresAt) {
+            this.target = target; this.level = level; this.expiresAt = expiresAt;
+        }
+    }
     private static final class PawnState {
         final long expiresAt;
         final boolean wasNoAi;
@@ -103,6 +114,7 @@ public final class PteroMod implements ModInitializer {
     public static final Item NAPOJ_WODY = registerItem("napoj_wody", new Item.Properties().stacksTo(16));
     public static final Item ROZOWA_MIKSTURA = registerItem("rozowa_mikstura", new Item.Properties().stacksTo(16));
     public static final Item PIONEK_SZACHOWY = registerItem("pionek_szachowy", new Item.Properties().stacksTo(16));
+    public static final Item BANAN = registerItem("banan", new Item.Properties().stacksTo(16));
     public static final Block ZIEMIA_BLOCK = registerEarthBlock();
     public static final Item ZIEMIA = registerEarthBlockItem();
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
@@ -291,6 +303,7 @@ public final class PteroMod implements ModInitializer {
                     output.accept(NAPOJ_WODY);
                     output.accept(ROZOWA_MIKSTURA);
                     output.accept(PIONEK_SZACHOWY);
+                    output.accept(BANAN);
                 })
                 .build();
 
@@ -335,6 +348,19 @@ public final class PteroMod implements ModInitializer {
             if (effect.target.isInWater() && now >= effect.nextDamage) {
                 effect.target.hurt(effect.level.damageSources().magic(), 4.0F);
                 effect.nextDamage = now + 20L;
+            }
+        }
+    }
+
+    private static void tickBananaGrowths(MinecraftServer server) {
+        Iterator<Map.Entry<UUID, BananaGrowthState>> iterator = BANANA_GROWTHS.entrySet().iterator();
+        while (iterator.hasNext()) {
+            BananaGrowthState state = iterator.next().getValue();
+            if (!state.target.isAlive() || server.getLevel(state.level.dimension()) == null
+                    || state.level.getGameTime() >= state.expiresAt) {
+                var scale = state.target.getAttribute(Attributes.SCALE);
+                if (scale != null) scale.removeModifier(BANANA_SCALE_MODIFIER);
+                iterator.remove();
             }
         }
     }
@@ -648,6 +674,7 @@ public final class PteroMod implements ModInitializer {
             tickEarthCages(server);
             tickPioruns(server);
             tickWaterNoodles(server);
+            tickBananaGrowths(server);
             Iterator<Map.Entry<UUID, PawnState>> pawnIterator = PAWN_TARGETS.entrySet().iterator();
             while (pawnIterator.hasNext()) {
                 Map.Entry<UUID, PawnState> entry = pawnIterator.next();
@@ -812,6 +839,30 @@ public final class PteroMod implements ModInitializer {
             }
             player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "pad_ps5"), 20 * 150);
             player.sendSystemMessage(Component.literal("Pad od PS5: efekty aktywne!"));
+            return InteractionResult.PASS;
+        });
+
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
+                    || !player.getMainHandItem().is(BANAN) || !(entity instanceof LivingEntity target)
+                    || !target.isAlive()) return InteractionResult.PASS;
+            long now = world.getGameTime();
+            if (now < BANANA_ATTACK_COOLDOWNS.getOrDefault(player.getUUID(), 0L)) {
+                return InteractionResult.FAIL;
+            }
+            if (world instanceof ServerLevel serverLevel) {
+                var scale = target.getAttribute(Attributes.SCALE);
+                if (scale != null) {
+                    scale.removeModifier(BANANA_SCALE_MODIFIER);
+                    scale.addTransientModifier(new AttributeModifier(
+                            BANANA_SCALE_MODIFIER, 2.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+                    BANANA_GROWTHS.put(target.getUUID(),
+                            new BananaGrowthState(target, serverLevel, serverLevel.getGameTime() + 20L * 20L));
+                }
+                target.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 20 * 20, 0));
+                BANANA_ATTACK_COOLDOWNS.put(player.getUUID(), now + 20L * 60L);
+                player.sendSystemMessage(Component.literal("Banan: cel urósł i dostał mdłości na 20 sekund!"));
+            }
             return InteractionResult.PASS;
         });
     }
