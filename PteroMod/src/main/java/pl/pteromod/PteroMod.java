@@ -196,9 +196,9 @@ public final class PteroMod implements ModInitializer {
             level.setBlock(pos, Blocks.LEVER.defaultBlockState(), 3);
         }
 
-        ACTIVE_CAGES.add(new ActiveCage(level, level.getGameTime() + 20L * 30L) {{
-            original.putAll(original);
-        }});
+        ActiveCage cage = new ActiveCage(level, level.getGameTime() + 20L * 30L);
+        cage.original.putAll(original);
+        ACTIVE_CAGES.add(cage);
     }
 
     private static void restoreCage(ActiveCage cage) {
