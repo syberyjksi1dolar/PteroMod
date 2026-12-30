@@ -68,7 +68,49 @@ public final class PteroMod implements ModInitializer {
         return Registry.register(BuiltInRegistries.ITEM, key, new Item(properties.setId(key)));
     }
 
-    private static Item registerSkarbonka() {\n        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, "skarbonka"));\n        return Registry.register(BuiltInRegistries.ITEM, key, new SkarbonkaItem(new Item.Properties().setId(key).stacksTo(16)));\n    }\n\n    private static final class SkarbonkaItem extends SnowballItem {\n        SkarbonkaItem(Item.Properties properties) { super(properties); }\n\n        @Override\n        public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {\n            ItemStack stack = player.getItemInHand(hand);\n            if (player.getCooldowns().isOnCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "skarbonka"))) {\n                return InteractionResultHolder.fail(stack);\n            }\n            if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {\n                SkarbonkaProjectile projectile = new SkarbonkaProjectile(serverLevel, player);\n                projectile.setItem(stack.copyWithCount(1));\n                projectile.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 1.5F, 1.0F);\n                serverLevel.addFreshEntity(projectile);\n                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "skarbonka"), 20 * 60);\n                if (!player.getAbilities().instabuild) stack.shrink(1);\n            }\n            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());\n        }\n    }\n\n    private static final class SkarbonkaProjectile extends Snowball {\n        SkarbonkaProjectile(ServerLevel level, Player owner) { super(level, owner); }\n\n        @Override\n        protected void onHitEntity(EntityHitResult hit) {\n            if (hit.getEntity() instanceof Player target && getOwner() instanceof Player thrower && target != thrower) {\n                double tx = target.getX(), ty = target.getY(), tz = target.getZ();\n                double px = thrower.getX(), py = thrower.getY(), pz = thrower.getZ();\n                target.teleportTo(px, py, pz);\n                thrower.teleportTo(tx, ty, tz);\n                thrower.addEffect(new MobEffectInstance(MobEffects.LUCK, 5 * 60 * 20, 0));\n            }\n            super.onHitEntity(hit);\n        }\n    }\n\n    private static Item registerKanapka() {
+    private static Item registerSkarbonka() {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, "skarbonka"));
+        return Registry.register(BuiltInRegistries.ITEM, key, new SkarbonkaItem(new Item.Properties().setId(key).stacksTo(16)));
+    }
+
+    private static final class SkarbonkaItem extends SnowballItem {
+        SkarbonkaItem(Item.Properties properties) { super(properties); }
+
+        @Override
+        public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (player.getCooldowns().isOnCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "skarbonka"))) {
+                return InteractionResultHolder.fail(stack);
+            }
+            if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
+                SkarbonkaProjectile projectile = new SkarbonkaProjectile(serverLevel, player);
+                projectile.setItem(stack.copyWithCount(1));
+                projectile.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 1.5F, 1.0F);
+                serverLevel.addFreshEntity(projectile);
+                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "skarbonka"), 20 * 60);
+                if (!player.getAbilities().instabuild) stack.shrink(1);
+            }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        }
+    }
+
+    private static final class SkarbonkaProjectile extends Snowball {
+        SkarbonkaProjectile(ServerLevel level, Player owner) { super(level, owner); }
+
+        @Override
+        protected void onHitEntity(EntityHitResult hit) {
+            if (hit.getEntity() instanceof Player target && getOwner() instanceof Player thrower && target != thrower) {
+                double tx = target.getX(), ty = target.getY(), tz = target.getZ();
+                double px = thrower.getX(), py = thrower.getY(), pz = thrower.getZ();
+                target.teleportTo(px, py, pz);
+                thrower.teleportTo(tx, ty, tz);
+                thrower.addEffect(new MobEffectInstance(MobEffects.LUCK, 5 * 60 * 20, 0));
+            }
+            super.onHitEntity(hit);
+        }
+    }
+
+    private static Item registerKanapka() {
         ResourceKey<Item> key = ResourceKey.create(
                 Registries.ITEM,
                 Identifier.fromNamespaceAndPath(MOD_ID, "kanapka")
@@ -112,7 +154,8 @@ public final class PteroMod implements ModInitializer {
                     output.accept(BUG_NET);
                     output.accept(MEDAL);
                     output.accept(TURBO_NEMOS);
-                    output.accept(PIORUN_WLADCY);\n                    output.accept(SKARBONKA);
+                    output.accept(PIORUN_WLADCY);
+                    output.accept(SKARBONKA);
                 })
                 .build();
 
