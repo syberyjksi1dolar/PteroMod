@@ -121,8 +121,7 @@ public final class PteroMod implements ModInitializer {
         int floorY = center.getY() - 1;
         ActiveCage cage = new ActiveCage(level, level.getGameTime() + 200L);
 
-        // A 10x10 tuff floor, 15-block-high glass walls, and a glass roof
-        // make a 10x10x16 closed enclosure.
+        // A 10x10 tuff floor, 15-block-high glass walls, and a glass roof.
         for (int x = minX; x < minX + 10; x++) {
             for (int z = minZ; z < minZ + 10; z++) {
                 for (int y = floorY; y <= floorY + 16; y++) {
@@ -166,14 +165,14 @@ public final class PteroMod implements ModInitializer {
                     || !player.getMainHandItem().is(BUG_NET) || !(entity instanceof LivingEntity target)) {
                 return InteractionResult.PASS;
             }
-            if (player.getCooldowns().isOnCooldown(BUG_NET)) {
-                player.displayClientMessage(Component.literal("Bug Net: poczekaj na koniec cooldownu."), true);
+            if (player.getCooldowns().isOnCooldown(player.getMainHandItem())) {
+                player.sendSystemMessage(Component.literal("Bug Net: poczekaj na koniec cooldownu."));
                 return InteractionResult.FAIL;
             }
             if (world instanceof ServerLevel serverLevel) {
                 placeCage(serverLevel, target);
-                player.getCooldowns().addCooldown(BUG_NET, 20 * 120);
-                player.displayClientMessage(Component.literal("Bug Net: klatka aktywna przez 10 sekund!"), true);
+                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "bug_net"), 20 * 120);
+                player.sendSystemMessage(Component.literal("Bug Net: klatka aktywna przez 10 sekund!"));
             }
             return InteractionResult.SUCCESS;
         });
@@ -193,13 +192,12 @@ public final class PteroMod implements ModInitializer {
             long previous = LACIEK_LAST_BONUS.getOrDefault(player.getUUID(), 0L);
             if (now - previous >= LACIEK_BONUS_COOLDOWN_MS) {
                 LACIEK_LAST_BONUS.put(player.getUUID(), now);
-                player.getCooldowns().addCooldown(LACIEK, 20 * 60);
-                // Bonus damage effect is applied for five seconds.
+                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "laciek"), 20 * 60);
                 target.addEffect(new MobEffectInstance(MobEffects.WITHER, 5 * 20, 0));
-                player.displayClientMessage(Component.literal("Efekty dodatkowe Lacieka: ponownie za 60 s"), true);
+                player.sendSystemMessage(Component.literal("Efekty dodatkowe Lacieka: ponownie za 60 s"));
             } else {
                 long remainingSeconds = (LACIEK_BONUS_COOLDOWN_MS - (now - previous) + 999L) / 1000L;
-                player.displayClientMessage(Component.literal("Efekty dodatkowe Lacieka za: " + remainingSeconds + " s"), true);
+                player.sendSystemMessage(Component.literal("Efekty dodatkowe Lacieka za: " + remainingSeconds + " s"));
             }
             return InteractionResult.PASS;
         });
