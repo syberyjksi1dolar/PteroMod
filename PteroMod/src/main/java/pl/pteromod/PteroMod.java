@@ -8,6 +8,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.LinkedHashMap;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
@@ -56,6 +57,7 @@ public final class PteroMod implements ModInitializer {
     private static final List<ActiveCage> ACTIVE_CAGES = new ArrayList<>();
     private static final List<PiorunStorm> ACTIVE_PIORUNS = new ArrayList<>();
     private static final List<WaterNoodleEffect> ACTIVE_WATER_NOODLES = new ArrayList<>();
+    private static final Map<UUID, Long> LAPTOP_FREEZE_EXPIRY = new HashMap<>();
     public static final Item BUG_NET = registerItem("bug_net", new Item.Properties().stacksTo(1));
     public static final Item KANAPKA = registerKanapka();
     public static final Item LACIEK = registerItem("laciek", new Item.Properties().stacksTo(1));
@@ -254,11 +256,11 @@ public final class PteroMod implements ModInitializer {
 
     private static final class WaterNoodleEffect {
         final ServerLevel level;
-        final Player target;
+        final LivingEntity target;
         long expiresAt;
         long nextDamage;
 
-        WaterNoodleEffect(ServerLevel level, Player target) {
+        WaterNoodleEffect(ServerLevel level, LivingEntity target) {
             this.level = level;
             this.target = target;
             this.expiresAt = level.getGameTime() + 200L;
@@ -462,6 +464,47 @@ public final class PteroMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+
+        // Laptop right-click: freeze nearby living entities for two seconds.
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
+                    || !player.getMainHandItem().is(LAPTOP)) return InteractionResult.PASS;
+            if (player.getCooldowns().isOnCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "laptop_freeze"))) {
+                return InteractionResult.FAIL;
+            }
+            if (world instanceof ServerLevel serverLevel) {
+                for (LivingEntity target : serverLevel.getEntitiesOfClass(LivingEntity.class,
+                        player.getBoundingBox().inflate(10.0), e -> e != player && e.isAlive())) {
+                    target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 255, false, false, true));
+                    target.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 40, 250, false, false, true));
+                    target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 255, false, false, true));
+                }
+                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "laptop_freeze"), 20 * 180);
+                player.sendSystemMessage(Component.literal("Laptop: zamrożono pobliskie byty na 2 sekundy."));
+            }
+            return InteractionResult.SUCCESS;
+        });
+
+        // Skarbonka swaps the user with the entity that was right-clicked.
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
+                    || !player.getMainHandItem().is(SKARBONKA) || !(entity instanceof LivingEntity target)
+                    || target == player || !target.isAlive()) return InteractionResult.PASS;
+            if (world instanceof ServerLevel) {
+                double px = player.getX(), py = player.getY(), pz = player.getZ();
+                float playerYaw = player.getYRot(), playerPitch = player.getXRot();
+                double tx = target.getX(), ty = target.getY(), tz = target.getZ();
+                float targetYaw = target.getYRot(), targetPitch = target.getXRot();
+                player.teleportTo(tx, ty, tz);
+                target.teleportTo(px, py, pz);
+                player.setYRot(targetYaw); player.setXRot(targetPitch);
+                target.setYRot(playerYaw); target.setXRot(playerPitch);
+                player.addEffect(new MobEffectInstance(MobEffects.LUCK, 5 * 60 * 20, 2));
+                player.sendSystemMessage(Component.literal("Skarbonka: zamiana miejsc zakończona!"));
+            }
+            return InteractionResult.SUCCESS;
+        });
+
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
                     || !player.getMainHandItem().is(MEDAL) || !(entity instanceof LivingEntity target)) {
@@ -568,9 +611,7 @@ public final class PteroMod implements ModInitializer {
             }
 
             if (player.getMainHandItem().is(MAKARON_WODNY)) {
-                if (!(target instanceof Player noodleTarget)) {
-                    return InteractionResult.PASS;
-                }
+                LivingEntity noodleTarget = target;
                 if (player.getCooldowns().isOnCooldown(player.getMainHandItem())) {
                     return InteractionResult.FAIL;
                 }
