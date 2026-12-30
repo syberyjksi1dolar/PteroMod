@@ -46,6 +46,7 @@ public final class PteroMod implements ModInitializer {
 
     private static final List<ActiveCage> ACTIVE_CAGES = new ArrayList<>();
     private static final List<PiorunStorm> ACTIVE_PIORUNS = new ArrayList<>();
+    private static final List<WaterNoodleEffect> ACTIVE_WATER_NOODLES = new ArrayList<>();
     public static final Item BUG_NET = registerItem("bug_net", new Item.Properties().stacksTo(1));
     public static final Item KANAPKA = registerKanapka();
     public static final Item LACIEK = registerItem("laciek", new Item.Properties().stacksTo(1));
@@ -53,6 +54,7 @@ public final class PteroMod implements ModInitializer {
     public static final Item TURBO_NEMOS = registerItem("turbo_nemos", new Item.Properties().stacksTo(1));
     public static final Item PIORUN_WLADCY = registerItem("piorun_wladcy", new Item.Properties().stacksTo(1));
     public static final Item SKARBONKA = registerSkarbonka();
+    public static final Item MAKARON_WODNY = registerItem("makaron_wodny", new Item.Properties().stacksTo(1));
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
 
     private static Item registerItem(String name, Item.Properties properties) {
@@ -121,6 +123,7 @@ public final class PteroMod implements ModInitializer {
                     output.accept(TURBO_NEMOS);
                     output.accept(PIORUN_WLADCY);
                     output.accept(SKARBONKA);
+                    output.accept(MAKARON_WODNY);
                 })
                 .build();
 
@@ -135,6 +138,37 @@ public final class PteroMod implements ModInitializer {
         ActiveCage(ServerLevel level, long expiresAt) {
             this.level = level;
             this.expiresAt = expiresAt;
+        }
+    }
+
+    private static final class WaterNoodleEffect {
+        final ServerLevel level;
+        final Player target;
+        long expiresAt;
+        long nextDamage;
+
+        WaterNoodleEffect(ServerLevel level, Player target) {
+            this.level = level;
+            this.target = target;
+            this.expiresAt = level.getGameTime() + 200L;
+            this.nextDamage = level.getGameTime() + 20L;
+        }
+    }
+
+    private static void tickWaterNoodles(MinecraftServer server) {
+        Iterator<WaterNoodleEffect> iterator = ACTIVE_WATER_NOODLES.iterator();
+        while (iterator.hasNext()) {
+            WaterNoodleEffect effect = iterator.next();
+            long now = effect.level.getGameTime();
+            if (server.getLevel(effect.level.dimension()) == null || !effect.target.isAlive()
+                    || now >= effect.expiresAt) {
+                iterator.remove();
+                continue;
+            }
+            if (effect.target.isInWater() && now >= effect.nextDamage) {
+                effect.target.hurt(effect.level.damageSources().magic(), 4.0F);
+                effect.nextDamage = now + 20L;
+            }
         }
     }
 
@@ -339,6 +373,7 @@ public final class PteroMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             tickCages(server);
             tickPioruns(server);
+            tickWaterNoodles(server);
         });
 
         // A creative player can remove an active cage by breaking any one of its blocks.
