@@ -9,11 +9,13 @@
   "item.pteromod.makaron_wodny": "Makaron Wodny",
   "item.pteromod.laptop": "Laptop",
   "item.pteromod.pad_ps5": "Pad od PS5",
-  "block.pteromod.ziemia": "Ziemia"
-,
+  "block.pteromod.ziemia": "Ziemia",
   "item.pteromod.siekiera_pterodaktyla": "Siekiera Pterodaktyla",
   "item.pteromod.balonik": "Balonik",
   "item.pteromod.niebieska_butelka": "Niebieska butelka",
   "item.pteromod.czaszka_szczescia": "Czaszka Szczęścia",
-  "item.pteromod.bomba_mikolaja": "Bomba Mikołaja"
+  "item.pteromod.bomba_mikolaja": "Bomba Mikołaja",
+  "item.pteromod.swiateczny_barszcz": "Świąteczny Barszcz",
+  "item.pteromod.swiateczny_piernik": "Świąteczny Piernik",
+  "item.pteromod.swiateczna_rozga": "Świąteczna Rózga"
 }
