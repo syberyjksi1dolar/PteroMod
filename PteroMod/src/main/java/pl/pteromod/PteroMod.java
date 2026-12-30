@@ -161,15 +161,7 @@ public final class PteroMod implements ModInitializer {
                 iterator.remove();
                 continue;
             }
-
-            // Creative players trapped inside an active cage are freed automatically.
-            // This server-side check avoids relying on the normal block-breaking event.
-            boolean creativeInside = server.getPlayerList().getPlayers().stream().anyMatch(player ->
-                    player.level() == cage.level
-                            && player.getAbilities().instabuild
-                            && cage.original.containsKey(player.blockPosition()));
-
-            if (creativeInside || cage.level.getGameTime() >= cage.expiresAt) {
+            if (cage.level.getGameTime() >= cage.expiresAt) {
                 restoreCage(cage);
                 iterator.remove();
             }
@@ -208,10 +200,16 @@ public final class PteroMod implements ModInitializer {
             while (cages.hasNext()) {
                 ActiveCage cage = cages.next();
                 if (cage.level == serverLevel && cage.original.containsKey(pos)) {
-                    restoreCage(cage);
+                    // Restore every original block except the block the creative player
+                    // is currently breaking. Returning true lets Minecraft finish that break.
+                    for (Map.Entry<BlockPos, BlockState> entry : cage.original.entrySet()) {
+                        if (!entry.getKey().equals(pos)) {
+                            cage.level.setBlock(entry.getKey(), entry.getValue(), 3);
+                        }
+                    }
                     cages.remove();
                     player.sendSystemMessage(Component.literal("Bug Net: klatka została zniszczona w trybie kreatywnym."));
-                    return false;
+                    return true;
                 }
             }
             return true;
