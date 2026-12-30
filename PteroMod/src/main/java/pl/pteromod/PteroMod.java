@@ -584,7 +584,7 @@ public final class PteroMod implements ModInitializer {
                 Player affected = server.getPlayerList().getPlayer(entry.getKey());
                 if (affected != null && affected.level().getGameTime() >= entry.getValue().expiresAt) {
                     for (Map.Entry<Integer, ItemStack> original : entry.getValue().originals.entrySet()) {
-                        affected.getInventory().items.set(original.getKey(), original.getValue().copy());
+                        affected.getInventory().setItem(original.getKey(), original.getValue().copy());
                     }
                     affected.getInventory().setChanged();
                     affected.sendSystemMessage(Component.literal("Świąteczna Rózga: twoje przedmioty wróciły!"));
@@ -660,12 +660,11 @@ public final class PteroMod implements ModInitializer {
                 if (player.getCooldowns().isOnCooldown(player.getMainHandItem())
                         || ROD_INVENTORIES.containsKey(affected.getUUID())) return InteractionResult.FAIL;
                 TemporaryInventory temporary = new TemporaryInventory(affected.level().getGameTime() + 30L * 20L);
-                List<ItemStack> slots = affected.getInventory().items;
-                for (int i = 0; i < slots.size(); i++) {
-                    ItemStack stack = slots.get(i);
+                for (int i = 0; i < affected.getInventory().getContainerSize(); i++) {
+                    ItemStack stack = affected.getInventory().getItem(i);
                     if (!stack.isEmpty() && stack.getMaxStackSize() > 1) {
                         temporary.originals.put(i, stack.copy());
-                        slots.set(i, new ItemStack(Items.COAL, stack.getCount()));
+                        affected.getInventory().setItem(i, new ItemStack(Items.COAL, stack.getCount()));
                     }
                 }
                 affected.getInventory().setChanged();
