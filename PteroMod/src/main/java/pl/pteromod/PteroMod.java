@@ -68,6 +68,7 @@ public final class PteroMod implements ModInitializer {
     private static final Map<UUID, PawnState> PAWN_TARGETS = new HashMap<>();
     private static final Map<UUID, Long> PAWN_COOLDOWNS = new HashMap<>();
     private static final Map<UUID, Long> BANANA_ATTACK_COOLDOWNS = new HashMap<>();
+    private static final Map<UUID, Map<String, Long>> CUSTOM_COOLDOWNS = new HashMap<>();
     private static final Map<UUID, BananaGrowthState> BANANA_GROWTHS = new HashMap<>();
     private static final Identifier BANANA_SCALE_MODIFIER = Identifier.fromNamespaceAndPath(MOD_ID, "banana_growth");
     private static final class BananaGrowthState {
@@ -115,6 +116,8 @@ public final class PteroMod implements ModInitializer {
     public static final Item ROZOWA_MIKSTURA = registerItem("rozowa_mikstura", new Item.Properties().stacksTo(16));
     public static final Item PIONEK_SZACHOWY = registerItem("pionek_szachowy", new Item.Properties().stacksTo(16));
     public static final Item BANAN = registerItem("banan", new Item.Properties().stacksTo(16));
+    public static final Item MANDARYNKA = registerFoodItem("mandarynka", 4, 0.3F, 64,
+            new MobEffectInstance(MobEffects.SPEED, 5 * 20, 1));
     public static final Block ZIEMIA_BLOCK = registerEarthBlock();
     public static final Item ZIEMIA = registerEarthBlockItem();
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
@@ -204,6 +207,14 @@ public final class PteroMod implements ModInitializer {
         }
     }
 
+    private static boolean isCustomCooldownActive(Player player, String itemId, long now) {
+        return now < CUSTOM_COOLDOWNS.getOrDefault(player.getUUID(), Map.of()).getOrDefault(itemId, 0L);
+    }
+
+    private static void startCustomCooldown(Player player, String itemId, long now, int ticks) {
+        CUSTOM_COOLDOWNS.computeIfAbsent(player.getUUID(), ignored -> new HashMap<>()).put(itemId, now + ticks);
+    }
+
     private static void convertNegativeEffect(LivingEntity entity, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> negative, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> positive) {
         MobEffectInstance old = entity.getEffect(negative);
         if (old != null) { entity.removeEffect(negative); entity.addEffect(new MobEffectInstance(positive, old.getDuration(), old.getAmplifier())); }
@@ -219,14 +230,20 @@ public final class PteroMod implements ModInitializer {
 
     private static Item registerFoodItem(String name, int nutrition, float saturation,
             MobEffectInstance first, MobEffectInstance second) {
+        return registerFoodItem(name, nutrition, saturation, 16, first, second);
+    }
+
+    private static Item registerFoodItem(String name, int nutrition, float saturation, int stackSize,
+            MobEffectInstance... effects) {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, name));
         FoodProperties food = new FoodProperties.Builder().nutrition(nutrition).saturationModifier(saturation)
                 .alwaysEdible().build();
-        var consumable = Consumables.defaultFood()
-                .onConsume(new ApplyStatusEffectsConsumeEffect(first))
-                .onConsume(new ApplyStatusEffectsConsumeEffect(second)).build();
+        var consumableBuilder = Consumables.defaultFood();
+        for (MobEffectInstance effect : effects) {
+            consumableBuilder.onConsume(new ApplyStatusEffectsConsumeEffect(effect));
+        }
         return Registry.register(BuiltInRegistries.ITEM, key,
-                new Item(new Item.Properties().setId(key).stacksTo(16).food(food, consumable)));
+                new Item(new Item.Properties().setId(key).stacksTo(stackSize).food(food, consumableBuilder.build())));
     }
 
     private static Item registerSkarbonka() {
@@ -304,6 +321,7 @@ public final class PteroMod implements ModInitializer {
                     output.accept(ROZOWA_MIKSTURA);
                     output.accept(PIONEK_SZACHOWY);
                     output.accept(BANAN);
+                    output.accept(MANDARYNKA);
                 })
                 .build();
 
@@ -549,7 +567,7 @@ public final class PteroMod implements ModInitializer {
             ItemStack held = player.getItemInHand(hand);
             if (!held.is(NAPOJ_WODY) && !held.is(ROZOWA_MIKSTURA)) return InteractionResult.PASS;
             if (world.isClientSide()) return InteractionResult.SUCCESS;
-            if (held.is(ROZOWA_MIKSTURA) && player.getCooldowns().isOnCooldown(held)) return InteractionResult.FAIL;
+            if (held.is(ROZOWA_MIKSTURA) && isCustomCooldownActive(player, "rozowa_mikstura", world.getGameTime())) return InteractionResult.FAIL;
             if (held.is(NAPOJ_WODY)) {
                 MobEffectInstance[] choices = { new MobEffectInstance(MobEffects.SPEED,200,0), new MobEffectInstance(MobEffects.HASTE,200,0), new MobEffectInstance(MobEffects.STRENGTH,200,0), new MobEffectInstance(MobEffects.RESISTANCE,200,0), new MobEffectInstance(MobEffects.JUMP_BOOST,200,0), new MobEffectInstance(MobEffects.REGENERATION,200,0), new MobEffectInstance(MobEffects.FIRE_RESISTANCE,200,0), new MobEffectInstance(MobEffects.LUCK,200,0), new MobEffectInstance(MobEffects.NIGHT_VISION,200,0) };
                 MobEffectInstance selected = choices[ThreadLocalRandom.current().nextInt(choices.length)];
@@ -564,7 +582,7 @@ public final class PteroMod implements ModInitializer {
                 convertNegativeEffect(player, MobEffects.BLINDNESS, MobEffects.NIGHT_VISION);
                 convertNegativeEffect(player, MobEffects.HUNGER, MobEffects.SATURATION);
                 player.sendSystemMessage(Component.literal("Różowa Mikstura: negatywne efekty zostały oczyszczone!"));
-                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "rozowa_mikstura"), 20 * 30);
+                startCustomCooldown(player, "rozowa_mikstura", world.getGameTime(), 20 * 30);
             }
             if (!player.getAbilities().instabuild) held.shrink(1);
             return InteractionResult.SUCCESS;
@@ -594,7 +612,7 @@ public final class PteroMod implements ModInitializer {
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
                     || !player.getMainHandItem().is(LAPTOP)) return InteractionResult.PASS;
-            if (player.getCooldowns().isOnCooldown(player.getMainHandItem())) {
+            if (isCustomCooldownActive(player, "laptop_freeze", world.getGameTime())) {
                 return InteractionResult.FAIL;
             }
             if (world instanceof ServerLevel serverLevel) {
@@ -604,7 +622,7 @@ public final class PteroMod implements ModInitializer {
                     target.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 40, 250, false, false, true));
                     target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 255, false, false, true));
                 }
-                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "laptop_freeze"), 20 * 180);
+                startCustomCooldown(player, "laptop_freeze", world.getGameTime(), 20 * 180);
                 player.sendSystemMessage(Component.literal("Laptop: zamrożono pobliskie byty na 2 sekundy."));
             }
             return InteractionResult.SUCCESS;
@@ -652,7 +670,8 @@ public final class PteroMod implements ModInitializer {
                     || !(player.getMainHandItem().is(BUG_NET) || player.getMainHandItem().is(TURBO_NEMOS)) || !(entity instanceof LivingEntity target)) {
                 return InteractionResult.PASS;
             }
-            if (player.getCooldowns().isOnCooldown(player.getMainHandItem())) {
+            String cageItemId = player.getMainHandItem().is(TURBO_NEMOS) ? "turbo_nemos" : "bug_net";
+            if (isCustomCooldownActive(player, cageItemId, world.getGameTime())) {
                 player.sendSystemMessage(Component.literal("Bug Net: poczekaj na koniec cooldownu."));
                 return InteractionResult.FAIL;
             }
@@ -662,7 +681,7 @@ public final class PteroMod implements ModInitializer {
                     player.sendSystemMessage(Component.literal("TURBO NEMOS: obsydianowa pułapka aktywna!"));
                 } else {
                     placeCage(serverLevel, target);
-                    player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "bug_net"), 20 * 120);
+                    startCustomCooldown(player, "bug_net", world.getGameTime(), 20 * 120);
                     player.sendSystemMessage(Component.literal("Bug Net: klatka aktywna przez 10 sekund!"));
                 }
             }
@@ -741,7 +760,7 @@ public final class PteroMod implements ModInitializer {
                     || !player.getMainHandItem().is(PIORUN_WLADCY) || !(entity instanceof LivingEntity target)) {
                 return InteractionResult.PASS;
             }
-            if (player.getCooldowns().isOnCooldown(player.getMainHandItem())) {
+            if (isCustomCooldownActive(player, "piorun_wladcy", world.getGameTime())) {
                 player.sendSystemMessage(Component.literal("Piorun Władcy: poczekaj na koniec cooldownu."));
                 return InteractionResult.FAIL;
             }
@@ -750,7 +769,7 @@ public final class PteroMod implements ModInitializer {
                 PiorunStorm storm = new PiorunStorm(serverLevel, target);
                 ACTIVE_PIORUNS.add(storm);
                 strikePiorun(storm);
-                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "piorun_wladcy"), 20 * 180);
+                startCustomCooldown(player, "piorun_wladcy", world.getGameTime(), 20 * 180);
                 player.sendSystemMessage(Component.literal("Piorun Władcy: burza nadciąga!"));
             }
             return InteractionResult.SUCCESS;
@@ -767,7 +786,7 @@ public final class PteroMod implements ModInitializer {
                     player.sendSystemMessage(Component.literal("Świąteczna Rózga działa tylko na graczy."));
                     return InteractionResult.FAIL;
                 }
-                if (player.getCooldowns().isOnCooldown(player.getMainHandItem())
+                if (isCustomCooldownActive(player, "swiateczna_rozga", world.getGameTime())
                         || ROD_INVENTORIES.containsKey(affected.getUUID())) return InteractionResult.FAIL;
                 TemporaryInventory temporary = new TemporaryInventory(affected.level().getGameTime() + 30L * 20L);
                 for (int i = 0; i < affected.getInventory().getContainerSize(); i++) {
@@ -779,7 +798,7 @@ public final class PteroMod implements ModInitializer {
                 }
                 affected.getInventory().setChanged();
                 ROD_INVENTORIES.put(affected.getUUID(), temporary);
-                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "swiateczna_rozga"), 20 * 60);
+                startCustomCooldown(player, "swiateczna_rozga", world.getGameTime(), 20 * 60);
                 player.sendSystemMessage(Component.literal("Świąteczna Rózga: przedmioty zamienione na węgiel na 30 sekund!"));
                 affected.sendSystemMessage(Component.literal("Świąteczna Rózga: twoje przedmioty wrócą za 30 sekund."));
                 return InteractionResult.SUCCESS;
@@ -787,14 +806,14 @@ public final class PteroMod implements ModInitializer {
 
             if (player.getMainHandItem().is(MAKARON_WODNY)) {
                 LivingEntity noodleTarget = target;
-                if (player.getCooldowns().isOnCooldown(player.getMainHandItem())) {
+                if (isCustomCooldownActive(player, "makaron_wodny", world.getGameTime())) {
                     return InteractionResult.FAIL;
                 }
                 noodleTarget.hurt(world.damageSources().playerAttack(player), 9.5F);
                 if (world instanceof ServerLevel serverLevel) {
                     ACTIVE_WATER_NOODLES.add(new WaterNoodleEffect(serverLevel, noodleTarget));
                 }
-                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "makaron_wodny"), 20 * 5);
+                startCustomCooldown(player, "makaron_wodny", world.getGameTime(), 20 * 5);
                 player.sendSystemMessage(Component.literal("Makaron Wodny: efekt wodny nałożony!"));
                 return InteractionResult.SUCCESS;
             }
@@ -825,7 +844,7 @@ public final class PteroMod implements ModInitializer {
                     || !player.getMainHandItem().is(PAD_PS5) || !(entity instanceof LivingEntity)) {
                 return InteractionResult.PASS;
             }
-            if (player.getCooldowns().isOnCooldown(player.getMainHandItem())) {
+            if (isCustomCooldownActive(player, "pad_ps5", world.getGameTime())) {
                 return InteractionResult.FAIL;
             }
             player.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 5 * 20, 1));
@@ -837,7 +856,7 @@ public final class PteroMod implements ModInitializer {
                         PAD_PS5_SCALE_MODIFIER, -0.75, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
                 PAD_PS5_SCALE_EXPIRY.put(player.getUUID(), player.level().getGameTime() + 20 * 20L);
             }
-            player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "pad_ps5"), 20 * 150);
+            startCustomCooldown(player, "pad_ps5", world.getGameTime(), 20 * 150);
             player.sendSystemMessage(Component.literal("Pad od PS5: efekty aktywne!"));
             return InteractionResult.PASS;
         });
