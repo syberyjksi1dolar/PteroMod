@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.concurrent.ThreadLocalRandom;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -60,6 +62,8 @@ public final class PteroMod implements ModInitializer {
     private static final List<WaterNoodleEffect> ACTIVE_WATER_NOODLES = new ArrayList<>();
     private static final Map<UUID, Long> LAPTOP_FREEZE_EXPIRY = new HashMap<>();
     private static final Map<UUID, TemporaryInventory> ROD_INVENTORIES = new HashMap<>();
+    private static final Map<UUID, Integer> ICE_SWORD_KILLS = new HashMap<>();
+    private static final Map<UUID, Long> ICE_SWORD_FREEZE_COOLDOWN = new HashMap<>();
     private static final class TemporaryInventory {
         final Map<Integer, ItemStack> originals = new HashMap<>();
         final long expiresAt;
@@ -87,6 +91,9 @@ public final class PteroMod implements ModInitializer {
             new MobEffectInstance(MobEffects.HASTE, 10 * 20, 19),
             new MobEffectInstance(MobEffects.REGENERATION, 10 * 20, 4));
     public static final Item SWIATECZNA_ROZGA = registerItem("swiateczna_rozga", new Item.Properties().stacksTo(1));
+    public static final Item LODOWY_MIECZ = registerItem("lodowy_miecz", new Item.Properties().stacksTo(1));
+    public static final Item NAPOJ_WODY = registerItem("napoj_wody", new Item.Properties().stacksTo(16));
+    public static final Item ROZOWA_MIKSTURA = registerItem("rozowa_mikstura", new Item.Properties().stacksTo(16));
     public static final Block ZIEMIA_BLOCK = registerEarthBlock();
     public static final Item ZIEMIA = registerEarthBlockItem();
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
@@ -174,6 +181,11 @@ public final class PteroMod implements ModInitializer {
                 }
             }
         }
+    }
+
+    private static void convertNegativeEffect(LivingEntity entity, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> negative, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> positive) {
+        MobEffectInstance old = entity.getEffect(negative);
+        if (old != null) { entity.removeEffect(negative); entity.addEffect(new MobEffectInstance(positive, old.getDuration(), old.getAmplifier())); }
     }
 
     private static Item registerItem(String name, Item.Properties properties) {
@@ -266,6 +278,9 @@ public final class PteroMod implements ModInitializer {
                     output.accept(SWIATECZNY_BARSZCZ);
                     output.accept(SWIATECZNY_PIERNIK);
                     output.accept(SWIATECZNA_ROZGA);
+                    output.accept(LODOWY_MIECZ);
+                    output.accept(NAPOJ_WODY);
+                    output.accept(ROZOWA_MIKSTURA);
                 })
                 .build();
 
@@ -494,6 +509,50 @@ public final class PteroMod implements ModInitializer {
     @Override
     public void onInitialize() {
 
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            ItemStack held = player.getItemInHand(hand);
+            if (!held.is(NAPOJ_WODY) && !held.is(ROZOWA_MIKSTURA)) return InteractionResult.PASS;
+            if (world.isClientSide()) return InteractionResult.SUCCESS;
+            if (held.is(NAPOJ_WODY)) {
+                MobEffectInstance[] choices = { new MobEffectInstance(MobEffects.SPEED,200,0), new MobEffectInstance(MobEffects.HASTE,200,0), new MobEffectInstance(MobEffects.STRENGTH,200,0), new MobEffectInstance(MobEffects.RESISTANCE,200,0), new MobEffectInstance(MobEffects.JUMP_BOOST,200,0), new MobEffectInstance(MobEffects.REGENERATION,200,0), new MobEffectInstance(MobEffects.FIRE_RESISTANCE,200,0), new MobEffectInstance(MobEffects.LUCK,200,0), new MobEffectInstance(MobEffects.NIGHT_VISION,200,0) };
+                MobEffectInstance selected = choices[ThreadLocalRandom.current().nextInt(choices.length)];
+                player.addEffect(new MobEffectInstance(selected.getEffect(), 200, ThreadLocalRandom.current().nextInt(3)));
+                player.sendSystemMessage(Component.literal("Napój Wody: wylosowano pozytywny efekt!"));
+            } else {
+                convertNegativeEffect(player, MobEffects.SLOWNESS, MobEffects.SPEED);
+                convertNegativeEffect(player, MobEffects.WEAKNESS, MobEffects.STRENGTH);
+                convertNegativeEffect(player, MobEffects.POISON, MobEffects.REGENERATION);
+                convertNegativeEffect(player, MobEffects.WITHER, MobEffects.REGENERATION);
+                convertNegativeEffect(player, MobEffects.MINING_FATIGUE, MobEffects.HASTE);
+                convertNegativeEffect(player, MobEffects.BLINDNESS, MobEffects.NIGHT_VISION);
+                convertNegativeEffect(player, MobEffects.HUNGER, MobEffects.SATURATION);
+                player.sendSystemMessage(Component.literal("Różowa Mikstura: negatywne efekty zostały oczyszczone!"));
+                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "rozowa_mikstura"), 20 * 30);
+            }
+            if (!player.getAbilities().instabuild) held.shrink(1);
+            return InteractionResult.SUCCESS;
+        });
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
+            if (damageSource.getEntity() instanceof Player killer && killer.getMainHandItem().is(LODOWY_MIECZ)) {
+                int kills = ICE_SWORD_KILLS.merge(killer.getUUID(), 1, Integer::sum);
+                killer.sendSystemMessage(Component.literal("Lodowy Miecz: " + Math.min(kills, 100) + "/100"));
+                if (kills == 100) killer.sendSystemMessage(Component.literal("Lodowy Miecz osiągnął Ostrość IX!"));
+            }
+        });
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND || !player.getMainHandItem().is(LODOWY_MIECZ) || !(entity instanceof LivingEntity target)) return InteractionResult.PASS;
+            int kills = ICE_SWORD_KILLS.getOrDefault(player.getUUID(), 0);
+            if (kills >= 100) target.hurt(world.damageSources().playerAttack(player), 7.0F);
+            long now = world.getGameTime();
+            if (now >= ICE_SWORD_FREEZE_COOLDOWN.getOrDefault(player.getUUID(), 0L)) {
+                target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 255));
+                target.addEffect(new MobEffectInstance(MobEffects.JUMP_BOOST, 60, 250));
+                target.addEffect(new MobEffectInstance(MobEffects.MINING_FATIGUE, 60, 255));
+                target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 255));
+                ICE_SWORD_FREEZE_COOLDOWN.put(player.getUUID(), now + 400L);
+            }
+            return InteractionResult.PASS;
+        });
         // Laptop right-click: freeze nearby living entities for two seconds.
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
