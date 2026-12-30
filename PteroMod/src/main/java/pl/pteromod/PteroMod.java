@@ -657,7 +657,7 @@ public final class PteroMod implements ModInitializer {
                     player.sendSystemMessage(Component.literal("Świąteczna Rózga działa tylko na graczy."));
                     return InteractionResult.FAIL;
                 }
-                if (player.getCooldowns().isOnCooldown(SWIATECZNA_ROZGA)
+                if (player.getCooldowns().isOnCooldown(player.getMainHandItem())
                         || ROD_INVENTORIES.containsKey(affected.getUUID())) return InteractionResult.FAIL;
                 TemporaryInventory temporary = new TemporaryInventory(affected.level().getGameTime() + 30L * 20L);
                 List<ItemStack> slots = affected.getInventory().items;
