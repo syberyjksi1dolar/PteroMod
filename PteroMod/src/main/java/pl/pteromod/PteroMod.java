@@ -895,7 +895,8 @@ public final class PteroMod implements ModInitializer {
                     || !target.isAlive()) return InteractionResult.PASS;
             long now = world.getGameTime();
             if (now < BANANA_ATTACK_COOLDOWNS.getOrDefault(player.getUUID(), 0L)) {
-                return InteractionResult.FAIL;
+                // Cooldown blocks only the banana effect, not ordinary melee attacks.
+                return InteractionResult.PASS;
             }
             if (world instanceof ServerLevel serverLevel) {
                 var scale = target.getAttribute(Attributes.SCALE);
