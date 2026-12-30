@@ -513,6 +513,7 @@ public final class PteroMod implements ModInitializer {
             ItemStack held = player.getItemInHand(hand);
             if (!held.is(NAPOJ_WODY) && !held.is(ROZOWA_MIKSTURA)) return InteractionResult.PASS;
             if (world.isClientSide()) return InteractionResult.SUCCESS;
+            if (held.is(ROZOWA_MIKSTURA) && player.getCooldowns().isOnCooldown(held)) return InteractionResult.FAIL;
             if (held.is(NAPOJ_WODY)) {
                 MobEffectInstance[] choices = { new MobEffectInstance(MobEffects.SPEED,200,0), new MobEffectInstance(MobEffects.HASTE,200,0), new MobEffectInstance(MobEffects.STRENGTH,200,0), new MobEffectInstance(MobEffects.RESISTANCE,200,0), new MobEffectInstance(MobEffects.JUMP_BOOST,200,0), new MobEffectInstance(MobEffects.REGENERATION,200,0), new MobEffectInstance(MobEffects.FIRE_RESISTANCE,200,0), new MobEffectInstance(MobEffects.LUCK,200,0), new MobEffectInstance(MobEffects.NIGHT_VISION,200,0) };
                 MobEffectInstance selected = choices[ThreadLocalRandom.current().nextInt(choices.length)];
