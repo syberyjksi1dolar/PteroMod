@@ -45,6 +45,7 @@ import net.minecraft.world.item.SnowballItem;
 import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -64,6 +65,13 @@ public final class PteroMod implements ModInitializer {
     private static final Map<UUID, TemporaryInventory> ROD_INVENTORIES = new HashMap<>();
     private static final Map<UUID, Integer> ICE_SWORD_KILLS = new HashMap<>();
     private static final Map<UUID, Long> ICE_SWORD_FREEZE_COOLDOWN = new HashMap<>();
+    private static final Map<UUID, PawnState> PAWN_TARGETS = new HashMap<>();
+    private static final Map<UUID, Long> PAWN_COOLDOWNS = new HashMap<>();
+    private static final class PawnState {
+        final long expiresAt;
+        final boolean wasNoAi;
+        PawnState(long expiresAt, boolean wasNoAi) { this.expiresAt = expiresAt; this.wasNoAi = wasNoAi; }
+    }
     private static final class TemporaryInventory {
         final Map<Integer, ItemStack> originals = new HashMap<>();
         final long expiresAt;
@@ -94,6 +102,7 @@ public final class PteroMod implements ModInitializer {
     public static final Item LODOWY_MIECZ = registerItem("lodowy_miecz", new Item.Properties().stacksTo(1));
     public static final Item NAPOJ_WODY = registerItem("napoj_wody", new Item.Properties().stacksTo(16));
     public static final Item ROZOWA_MIKSTURA = registerItem("rozowa_mikstura", new Item.Properties().stacksTo(16));
+    public static final Item PIONEK_SZACHOWY = registerItem("pionek_szachowy", new Item.Properties().stacksTo(16));
     public static final Block ZIEMIA_BLOCK = registerEarthBlock();
     public static final Item ZIEMIA = registerEarthBlockItem();
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
@@ -281,6 +290,7 @@ public final class PteroMod implements ModInitializer {
                     output.accept(LODOWY_MIECZ);
                     output.accept(NAPOJ_WODY);
                     output.accept(ROZOWA_MIKSTURA);
+                    output.accept(PIONEK_SZACHOWY);
                 })
                 .build();
 
@@ -638,6 +648,19 @@ public final class PteroMod implements ModInitializer {
             tickEarthCages(server);
             tickPioruns(server);
             tickWaterNoodles(server);
+            Iterator<Map.Entry<UUID, PawnState>> pawnIterator = PAWN_TARGETS.entrySet().iterator();
+            while (pawnIterator.hasNext()) {
+                Map.Entry<UUID, PawnState> entry = pawnIterator.next();
+                if (server.overworld().getGameTime() < entry.getValue().expiresAt) continue;
+                for (ServerLevel level : server.getAllLevels()) {
+                    LivingEntity target = level.getEntitiesOfClass(LivingEntity.class,
+                            new net.minecraft.world.phys.AABB(-3.0E7, -2048, -3.0E7, 3.0E7, 2048, 3.0E7),
+                            e -> e.getUUID().equals(entry.getKey())).stream().findFirst().orElse(null);
+                    if (target instanceof Mob mob) mob.setNoAi(entry.getValue().wasNoAi);
+                    if (target != null) target.removeEffect(MobEffects.SLOWNESS);
+                }
+                pawnIterator.remove();
+            }
             Iterator<Map.Entry<UUID, TemporaryInventory>> rodIterator = ROD_INVENTORIES.entrySet().iterator();
             while (rodIterator.hasNext()) {
                 Map.Entry<UUID, TemporaryInventory> entry = rodIterator.next();
