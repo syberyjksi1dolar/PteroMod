@@ -38,11 +38,15 @@ import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 public final class PteroMod implements ModInitializer {
     public static final String MOD_ID = "pteromod";
     private static final long LACIEK_BONUS_COOLDOWN_MS = 60_000L;
     private static final Map<UUID, Long> LACIEK_LAST_BONUS = new HashMap<>();
+    private static final Map<UUID, Long> PAD_PS5_SCALE_EXPIRY = new HashMap<>();
+    private static final Identifier PAD_PS5_SCALE_MODIFIER = Identifier.fromNamespaceAndPath(MOD_ID, "pad_ps5_scale");
 
     private static final List<ActiveCage> ACTIVE_CAGES = new ArrayList<>();
     private static final List<PiorunStorm> ACTIVE_PIORUNS = new ArrayList<>();
@@ -56,6 +60,7 @@ public final class PteroMod implements ModInitializer {
     public static final Item SKARBONKA = registerSkarbonka();
     public static final Item MAKARON_WODNY = registerItem("makaron_wodny", new Item.Properties().stacksTo(1));
     public static final Item LAPTOP = registerItem("laptop", new Item.Properties().stacksTo(1));
+    public static final Item PAD_PS5 = registerItem("pad_ps5", new Item.Properties().stacksTo(1));
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
 
     private static Item registerItem(String name, Item.Properties properties) {
@@ -126,6 +131,7 @@ public final class PteroMod implements ModInitializer {
                     output.accept(SKARBONKA);
                     output.accept(MAKARON_WODNY);
                     output.accept(LAPTOP);
+                    output.accept(PAD_PS5);
                 })
                 .build();
 
@@ -396,6 +402,18 @@ public final class PteroMod implements ModInitializer {
             tickCages(server);
             tickPioruns(server);
             tickWaterNoodles(server);
+            Iterator<Map.Entry<UUID, Long>> scaleIterator = PAD_PS5_SCALE_EXPIRY.entrySet().iterator();
+            while (scaleIterator.hasNext()) {
+                Map.Entry<UUID, Long> entry = scaleIterator.next();
+                Player scaledPlayer = server.getPlayerList().getPlayer(entry.getKey());
+                if (scaledPlayer == null || scaledPlayer.level().getGameTime() >= entry.getValue()) {
+                    if (scaledPlayer != null) {
+                        var scaleAttribute = scaledPlayer.getAttribute(Attributes.SCALE);
+                        if (scaleAttribute != null) scaleAttribute.removeModifier(PAD_PS5_SCALE_MODIFIER);
+                    }
+                    scaleIterator.remove();
+                }
+            }
         });
 
         // Active Bug Net cages cannot be dismantled one block at a time in creative mode.
@@ -473,6 +491,28 @@ public final class PteroMod implements ModInitializer {
                 long remainingSeconds = (LACIEK_BONUS_COOLDOWN_MS - (now - previous) + 999L) / 1000L;
                 player.sendSystemMessage(Component.literal("Efekty dodatkowe Lacieka za: " + remainingSeconds + " s"));
             }
+            return InteractionResult.PASS;
+        });
+
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
+                    || !player.getMainHandItem().is(PAD_PS5) || !(entity instanceof LivingEntity)) {
+                return InteractionResult.PASS;
+            }
+            if (player.getCooldowns().isOnCooldown(PAD_PS5)) {
+                return InteractionResult.FAIL;
+            }
+            player.addEffect(new MobEffectInstance(MobEffects.STRENGTH, 5 * 20, 1));
+            player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 7 * 20, 1));
+            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 5 * 20, 2));
+            var scaleAttribute = player.getAttribute(Attributes.SCALE);
+            if (scaleAttribute != null) {
+                scaleAttribute.addOrReplaceTransientModifier(new AttributeModifier(
+                        PAD_PS5_SCALE_MODIFIER, -0.75, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+                PAD_PS5_SCALE_EXPIRY.put(player.getUUID(), player.level().getGameTime() + 20 * 20L);
+            }
+            player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "pad_ps5"), 20 * 150);
+            player.sendSystemMessage(Component.literal("Pad od PS5: efekty aktywne!"));
             return InteractionResult.PASS;
         });
     }
