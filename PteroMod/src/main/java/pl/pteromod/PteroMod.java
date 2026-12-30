@@ -55,6 +55,7 @@ public final class PteroMod implements ModInitializer {
     public static final Item PIORUN_WLADCY = registerItem("piorun_wladcy", new Item.Properties().stacksTo(1));
     public static final Item SKARBONKA = registerSkarbonka();
     public static final Item MAKARON_WODNY = registerItem("makaron_wodny", new Item.Properties().stacksTo(1));
+    public static final Item LAPTOP = registerItem("laptop", new Item.Properties().stacksTo(1));
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
 
     private static Item registerItem(String name, Item.Properties properties) {
@@ -124,6 +125,7 @@ public final class PteroMod implements ModInitializer {
                     output.accept(PIORUN_WLADCY);
                     output.accept(SKARBONKA);
                     output.accept(MAKARON_WODNY);
+                    output.accept(LAPTOP);
                 })
                 .build();
 
