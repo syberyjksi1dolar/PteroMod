@@ -755,6 +755,34 @@ public final class PteroMod implements ModInitializer {
             return true;
         });
 
+        // Pionek Szachowy: unieruchamia cel na 10 sekund; cooldown 4 minuty.
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
+                    || !player.getMainHandItem().is(PIONEK_SZACHOWY)
+                    || !(entity instanceof LivingEntity target) || target == player || !target.isAlive()) {
+                return InteractionResult.PASS;
+            }
+            long now = world.getGameTime();
+            if (now < PAWN_COOLDOWNS.getOrDefault(player.getUUID(), 0L)) {
+                player.sendSystemMessage(Component.literal("Pionek Szachowy: poczekaj na koniec cooldownu."));
+                return InteractionResult.FAIL;
+            }
+            boolean wasNoAi = target instanceof Mob mob && mob.isNoAi();
+            if (target instanceof Mob mob) mob.setNoAi(true);
+            target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 10 * 20, 10, false, false, true));
+            PAWN_TARGETS.put(target.getUUID(), new PawnState(now + 10 * 20L, wasNoAi));
+            PAWN_COOLDOWNS.put(player.getUUID(), now + 4 * 60 * 20L);
+            player.sendSystemMessage(Component.literal("Pionek Szachowy: cel unieruchomiony na 10 sekund."));
+            return InteractionResult.SUCCESS;
+        });
+
+        // A player affected by the pawn cannot initiate attacks until the effect expires.
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+            if (PAWN_TARGETS.containsKey(player.getUUID())) return InteractionResult.FAIL;
+            return InteractionResult.PASS;
+        });
+
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
                     || !player.getMainHandItem().is(PIORUN_WLADCY) || !(entity instanceof LivingEntity target)) {
