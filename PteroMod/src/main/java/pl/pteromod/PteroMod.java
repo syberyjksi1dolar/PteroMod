@@ -33,10 +33,16 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SnowballItem;
 import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Snowball;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
 
 public final class PteroMod implements ModInitializer {
     public static final String MOD_ID = "pteromod";
@@ -51,6 +57,7 @@ public final class PteroMod implements ModInitializer {
     public static final Item MEDAL = registerItem("medal", new Item.Properties().stacksTo(1));
     public static final Item TURBO_NEMOS = registerItem("turbo_nemos", new Item.Properties().stacksTo(1));
     public static final Item PIORUN_WLADCY = registerItem("piorun_wladcy", new Item.Properties().stacksTo(1));
+    public static final Item SKARBONKA = registerSkarbonka();
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
 
     private static Item registerItem(String name, Item.Properties properties) {
@@ -61,7 +68,7 @@ public final class PteroMod implements ModInitializer {
         return Registry.register(BuiltInRegistries.ITEM, key, new Item(properties.setId(key)));
     }
 
-    private static Item registerKanapka() {
+    private static Item registerSkarbonka() {\n        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, "skarbonka"));\n        return Registry.register(BuiltInRegistries.ITEM, key, new SkarbonkaItem(new Item.Properties().setId(key).stacksTo(16)));\n    }\n\n    private static final class SkarbonkaItem extends SnowballItem {\n        SkarbonkaItem(Item.Properties properties) { super(properties); }\n\n        @Override\n        public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {\n            ItemStack stack = player.getItemInHand(hand);\n            if (player.getCooldowns().isOnCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "skarbonka"))) {\n                return InteractionResultHolder.fail(stack);\n            }\n            if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {\n                SkarbonkaProjectile projectile = new SkarbonkaProjectile(serverLevel, player);\n                projectile.setItem(stack.copyWithCount(1));\n                projectile.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 1.5F, 1.0F);\n                serverLevel.addFreshEntity(projectile);\n                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "skarbonka"), 20 * 60);\n                if (!player.getAbilities().instabuild) stack.shrink(1);\n            }\n            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());\n        }\n    }\n\n    private static final class SkarbonkaProjectile extends Snowball {\n        SkarbonkaProjectile(ServerLevel level, Player owner) { super(level, owner); }\n\n        @Override\n        protected void onHitEntity(EntityHitResult hit) {\n            if (hit.getEntity() instanceof Player target && getOwner() instanceof Player thrower && target != thrower) {\n                double tx = target.getX(), ty = target.getY(), tz = target.getZ();\n                double px = thrower.getX(), py = thrower.getY(), pz = thrower.getZ();\n                target.teleportTo(px, py, pz);\n                thrower.teleportTo(tx, ty, tz);\n                thrower.addEffect(new MobEffectInstance(MobEffects.LUCK, 5 * 60 * 20, 0));\n            }\n            super.onHitEntity(hit);\n        }\n    }\n\n    private static Item registerKanapka() {
         ResourceKey<Item> key = ResourceKey.create(
                 Registries.ITEM,
                 Identifier.fromNamespaceAndPath(MOD_ID, "kanapka")
@@ -105,7 +112,7 @@ public final class PteroMod implements ModInitializer {
                     output.accept(BUG_NET);
                     output.accept(MEDAL);
                     output.accept(TURBO_NEMOS);
-                    output.accept(PIORUN_WLADCY);
+                    output.accept(PIORUN_WLADCY);\n                    output.accept(SKARBONKA);
                 })
                 .build();
 
