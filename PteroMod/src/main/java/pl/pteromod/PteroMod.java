@@ -38,6 +38,7 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SnowballItem;
 import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
@@ -58,6 +59,12 @@ public final class PteroMod implements ModInitializer {
     private static final List<PiorunStorm> ACTIVE_PIORUNS = new ArrayList<>();
     private static final List<WaterNoodleEffect> ACTIVE_WATER_NOODLES = new ArrayList<>();
     private static final Map<UUID, Long> LAPTOP_FREEZE_EXPIRY = new HashMap<>();
+    private static final Map<UUID, TemporaryInventory> ROD_INVENTORIES = new HashMap<>();
+    private static final class TemporaryInventory {
+        final Map<Integer, ItemStack> originals = new HashMap<>();
+        final long expiresAt;
+        TemporaryInventory(long expiresAt) { this.expiresAt = expiresAt; }
+    }
     public static final Item BUG_NET = registerItem("bug_net", new Item.Properties().stacksTo(1));
     public static final Item KANAPKA = registerKanapka();
     public static final Item LACIEK = registerItem("laciek", new Item.Properties().stacksTo(1));
@@ -73,6 +80,13 @@ public final class PteroMod implements ModInitializer {
     public static final Item NIEBIESKA_BUTELKA = registerItem("niebieska_butelka", new Item.Properties().stacksTo(64));
     public static final Item CZASZKA_SZCZESCIA = registerItem("czaszka_szczescia", new Item.Properties().stacksTo(16));
     public static final Item BOMBA_MIKOLAJA = registerItem("bomba_mikolaja", new Item.Properties().stacksTo(64));
+    public static final Item SWIATECZNY_BARSZCZ = registerFoodItem("swiateczny_barszcz", 4, 0.3F,
+            new MobEffectInstance(MobEffects.SPEED, 5 * 20, 4),
+            new MobEffectInstance(MobEffects.STRENGTH, 5 * 20, 1));
+    public static final Item SWIATECZNY_PIERNIK = registerFoodItem("swiateczny_piernik", 5, 0.5F,
+            new MobEffectInstance(MobEffects.HASTE, 10 * 20, 19),
+            new MobEffectInstance(MobEffects.REGENERATION, 10 * 20, 4));
+    public static final Item SWIATECZNA_ROZGA = registerItem("swiateczna_rozga", new Item.Properties().stacksTo(1));
     public static final Block ZIEMIA_BLOCK = registerEarthBlock();
     public static final Item ZIEMIA = registerEarthBlockItem();
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
@@ -170,6 +184,18 @@ public final class PteroMod implements ModInitializer {
         return Registry.register(BuiltInRegistries.ITEM, key, new Item(properties.setId(key)));
     }
 
+    private static Item registerFoodItem(String name, int nutrition, float saturation,
+            MobEffectInstance first, MobEffectInstance second) {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, name));
+        FoodProperties food = new FoodProperties.Builder().nutrition(nutrition).saturationModifier(saturation)
+                .alwaysEdible().build();
+        var consumable = Consumables.defaultFood()
+                .onConsume(new ApplyStatusEffectsConsumeEffect(first))
+                .onConsume(new ApplyStatusEffectsConsumeEffect(second)).build();
+        return Registry.register(BuiltInRegistries.ITEM, key,
+                new Item(new Item.Properties().setId(key).stacksTo(16).food(food, consumable)));
+    }
+
     private static Item registerSkarbonka() {
         ResourceKey<Item> key = ResourceKey.create(
                 Registries.ITEM,
@@ -237,6 +263,9 @@ public final class PteroMod implements ModInitializer {
                     output.accept(NIEBIESKA_BUTELKA);
                     output.accept(CZASZKA_SZCZESCIA);
                     output.accept(BOMBA_MIKOLAJA);
+                    output.accept(SWIATECZNY_BARSZCZ);
+                    output.accept(SWIATECZNY_PIERNIK);
+                    output.accept(SWIATECZNA_ROZGA);
                 })
                 .build();
 
@@ -549,6 +578,19 @@ public final class PteroMod implements ModInitializer {
             tickEarthCages(server);
             tickPioruns(server);
             tickWaterNoodles(server);
+            Iterator<Map.Entry<UUID, TemporaryInventory>> rodIterator = ROD_INVENTORIES.entrySet().iterator();
+            while (rodIterator.hasNext()) {
+                Map.Entry<UUID, TemporaryInventory> entry = rodIterator.next();
+                Player affected = server.getPlayerList().getPlayer(entry.getKey());
+                if (affected != null && affected.level().getGameTime() >= entry.getValue().expiresAt) {
+                    for (Map.Entry<Integer, ItemStack> original : entry.getValue().originals.entrySet()) {
+                        affected.getInventory().items.set(original.getKey(), original.getValue().copy());
+                    }
+                    affected.getInventory().setChanged();
+                    affected.sendSystemMessage(Component.literal("Świąteczna Rózga: twoje przedmioty wróciły!"));
+                    rodIterator.remove();
+                }
+            }
             Iterator<Map.Entry<UUID, Long>> scaleIterator = PAD_PS5_SCALE_EXPIRY.entrySet().iterator();
             while (scaleIterator.hasNext()) {
                 Map.Entry<UUID, Long> entry = scaleIterator.next();
@@ -608,6 +650,30 @@ public final class PteroMod implements ModInitializer {
             if (world.isClientSide() || hand != net.minecraft.world.InteractionHand.MAIN_HAND
                     || !(entity instanceof LivingEntity target)) {
                 return InteractionResult.PASS;
+            }
+
+            if (player.getMainHandItem().is(SWIATECZNA_ROZGA)) {
+                if (!(target instanceof Player affected)) {
+                    player.sendSystemMessage(Component.literal("Świąteczna Rózga działa tylko na graczy."));
+                    return InteractionResult.FAIL;
+                }
+                if (player.getCooldowns().isOnCooldown(SWIATECZNA_ROZGA)
+                        || ROD_INVENTORIES.containsKey(affected.getUUID())) return InteractionResult.FAIL;
+                TemporaryInventory temporary = new TemporaryInventory(affected.level().getGameTime() + 30L * 20L);
+                List<ItemStack> slots = affected.getInventory().items;
+                for (int i = 0; i < slots.size(); i++) {
+                    ItemStack stack = slots.get(i);
+                    if (!stack.isEmpty() && stack.getMaxStackSize() > 1) {
+                        temporary.originals.put(i, stack.copy());
+                        slots.set(i, new ItemStack(Items.COAL, stack.getCount()));
+                    }
+                }
+                affected.getInventory().setChanged();
+                ROD_INVENTORIES.put(affected.getUUID(), temporary);
+                player.getCooldowns().addCooldown(Identifier.fromNamespaceAndPath(MOD_ID, "swiateczna_rozga"), 20 * 60);
+                player.sendSystemMessage(Component.literal("Świąteczna Rózga: przedmioty zamienione na węgiel na 30 sekund!"));
+                affected.sendSystemMessage(Component.literal("Świąteczna Rózga: twoje przedmioty wrócą za 30 sekund."));
+                return InteractionResult.SUCCESS;
             }
 
             if (player.getMainHandItem().is(MAKARON_WODNY)) {
