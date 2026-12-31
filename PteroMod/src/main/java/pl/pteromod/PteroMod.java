@@ -229,7 +229,8 @@ public final class PteroMod implements ModInitializer {
                 UUID id = player.getUUID();
                 boolean wearing = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(ULTRA_ELYTRA);
                 if (wearing && player.isFallFlying()) {
-                    int charge = Math.min(100, ULTRA_ELYTRA_CHARGE.getOrDefault(id, 0) + 1);
+                    int charge = ULTRA_ELYTRA_CHARGE.getOrDefault(id, 0);
+                    if ((level.getGameTime() & 1L) == 0L) charge = Math.min(100, charge + 1);
                     ULTRA_ELYTRA_CHARGE.put(id, charge);
                     if (charge >= 100 && player.getDeltaMovement().lengthSqr() > 0.01) {
                         LivingEntity target = level.getEntitiesOfClass(LivingEntity.class,
