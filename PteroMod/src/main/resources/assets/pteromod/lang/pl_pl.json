@@ -58,5 +58,7 @@
   "item.pteromod.usuwacz_pajeczyn": "Usuwacz Pajęczyn",
   "item.pteromod.usuwacz_pajeczyn.description": "Usuwa pajęczyny w obszarze 3×3 wokół gracza. Odnowienie: 10 sekund. Stos: 64.",
   "item.pteromod.dodawacz_pajeczyn": "Dodawacz Pajęczyn",
-  "item.pteromod.dodawacz_pajeczyn.description": "Po użyciu PPM stawia pajęczyny w obszarze 3×3 wokół wskazanego bloku. Odnowienie: 3 minuty. Stos: 64."
+  "item.pteromod.dodawacz_pajeczyn.description": "Po użyciu PPM stawia pajęczyny w obszarze 3×3 wokół wskazanego bloku. Odnowienie: 3 minuty. Stos: 64.",
+  "item.pteromod.szczesliwa_latarnia": "Szczęśliwa Latarnia",
+  "item.pteromod.szczesliwa_latarnia.description": "Musi być trzymana w głównej ręce lub drugiej ręce. Po śmierci masz 90% szans na zachowanie całego ekwipunku, ale Latarnia znika. Jest też 10% szans, że zachowasz ekwipunek, a Latarnia pozostanie."
 }
