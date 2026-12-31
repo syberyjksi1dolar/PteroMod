@@ -123,6 +123,7 @@ public final class PteroMod implements ModInitializer {
     public static final Item KAPSULA_CZASU = registerItem("kapsula_czasu", new Item.Properties().stacksTo(1));
     public static final Item USUWACZ_PAJEczyn = registerItem("usuwacz_pajeczyn", new Item.Properties().stacksTo(64));
     public static final Item DODAWACZ_PAJEczyn = registerItem("dodawacz_pajeczyn", new Item.Properties().stacksTo(64));
+    public static final Item SZCZESLIWA_LATARNIA = registerItem("szczesliwa_latarnia", new Item.Properties().stacksTo(1));
     public static final Block ZIEMIA_BLOCK = registerEarthBlock();
     public static final Item ZIEMIA = registerEarthBlockItem();
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
@@ -332,6 +333,7 @@ public final class PteroMod implements ModInitializer {
                     output.accept(KAPSULA_CZASU);
                     output.accept(USUWACZ_PAJEczyn);
                     output.accept(DODAWACZ_PAJEczyn);
+                    output.accept(SZCZESLIWA_LATARNIA);
                 })
                 .build();
 
