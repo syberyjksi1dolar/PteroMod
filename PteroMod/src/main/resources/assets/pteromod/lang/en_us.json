@@ -19,5 +19,7 @@
   "item.pteromod.rozowa_mikstura": "Pink Purifying Potion",
   "item.pteromod.mandarynka": "Mandarin",
   "item.pteromod.pionek_szachowy": "Chess Pawn",
-  "item.pteromod.banan": "Banana"
+  "item.pteromod.banan": "Banana" ,
+  "item.pteromod.prezent_swiateczny": "Christmas Gift",
+  "item.pteromod.prezent_swiateczny.description": "A portable storage gift for mob drops. Its storage behavior will be added in a later update."
 }
