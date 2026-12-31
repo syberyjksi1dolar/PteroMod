@@ -119,6 +119,8 @@ public final class PteroMod implements ModInitializer {
     public static final Item MANDARYNKA = registerFoodItem("mandarynka", 4, 0.3F, 64,
             new MobEffectInstance(MobEffects.SPEED, 5 * 20, 1));
     public static final Item PREZENT_SWiateczny = registerItem("prezent_swiateczny", new Item.Properties().stacksTo(1));
+    public static final Item BUGI_BOMBA = registerItem("bugi_bomba", new Item.Properties().stacksTo(64));
+    public static final Item KAPSULA_CZASU = registerItem("kapsula_czasu", new Item.Properties().stacksTo(1));
     public static final Block ZIEMIA_BLOCK = registerEarthBlock();
     public static final Item ZIEMIA = registerEarthBlockItem();
     public static final CreativeModeTab PRZEDMIOTY_TAB = registerPrzedmiotyTab();
@@ -324,6 +326,8 @@ public final class PteroMod implements ModInitializer {
                     output.accept(BANAN);
                     output.accept(MANDARYNKA);
                     output.accept(PREZENT_SWiateczny);
+                    output.accept(BUGI_BOMBA);
+                    output.accept(KAPSULA_CZASU);
                 })
                 .build();
 

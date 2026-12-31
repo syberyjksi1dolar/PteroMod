@@ -51,4 +51,9 @@
   "item.pteromod.banan.description": "Uderzenie powiększa cel i nakłada Mdłości na 20 s. Odnowienie efektu: 1 minuta." ,
   "item.pteromod.prezent_swiateczny": "Świąteczny Prezent",
   "item.pteromod.prezent_swiateczny.description": "Przenośny schowek na łupy z mobów. Obsługa zawartości zostanie dodana w kolejnej aktualizacji."
+,
+  "item.pteromod.bugi_bomba": "Bugi Bomba",
+  "item.pteromod.bugi_bomba.description": "Kliknij lewym przyciskiem myszy na byt lub gracza, aby przez 10 sekund poruszał się w losowych kierunkach. Odnowienie: 3 minuty. Stos: 64.",
+  "item.pteromod.kapsula_czasu": "Kapsuła Czasu",
+  "item.pteromod.kapsula_czasu.description": "Kliknij prawym przyciskiem, aby teleportować się do miejsca, w którym byłeś 10 sekund wcześniej. Odnowienie: 3 minuty."
 }
