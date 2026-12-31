@@ -35,7 +35,8 @@ public final class PteroModClient implements ClientModInitializer {
                 Map.entry(PteroMod.ROZOWA_MIKSTURA, "item.pteromod.rozowa_mikstura.description"),
                 Map.entry(PteroMod.PIONEK_SZACHOWY, "item.pteromod.pionek_szachowy.description"),
                 Map.entry(PteroMod.BANAN, "item.pteromod.banan.description"),
-                Map.entry(PteroMod.MANDARYNKA, "item.pteromod.mandarynka.description")
+                Map.entry(PteroMod.MANDARYNKA, "item.pteromod.mandarynka.description"),
+                Map.entry(PteroMod.PREZENT_SWiateczny, "item.pteromod.prezent_swiateczny.description")
         );
 
         ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
