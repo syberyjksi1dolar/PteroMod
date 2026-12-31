@@ -48,12 +48,15 @@
   "item.pteromod.rozowa_mikstura.description": "Po użyciu zamienia wybrane negatywne efekty na pozytywne, zachowując ich czas i poziom. Odnowienie: 30 s. Maksymalny stos: 16.",
   "item.pteromod.mandarynka.description": "Po zjedzeniu daje Szybkość II na 5 s. Maksymalny stos: 64.",
   "item.pteromod.pionek_szachowy.description": "Kliknij prawym przyciskiem na istotę, aby unieruchomić ją na 10 s. Odnowienie: 4 minuty.",
-  "item.pteromod.banan.description": "Uderzenie powiększa cel i nakłada Mdłości na 20 s. Odnowienie efektu: 1 minuta." ,
+  "item.pteromod.banan.description": "Uderzenie powiększa cel i nakłada Mdłości na 20 s. Odnowienie efektu: 1 minuta.",
   "item.pteromod.prezent_swiateczny": "Świąteczny Prezent",
-  "item.pteromod.prezent_swiateczny.description": "Przenośny schowek na łupy z mobów. Obsługa zawartości zostanie dodana w kolejnej aktualizacji."
-,
+  "item.pteromod.prezent_swiateczny.description": "Przenośny schowek na łupy z mobów. Obsługa zawartości zostanie dodana w kolejnej aktualizacji.",
   "item.pteromod.bugi_bomba": "Bugi Bomba",
   "item.pteromod.bugi_bomba.description": "Kliknij lewym przyciskiem myszy na byt lub gracza, aby przez 10 sekund poruszał się w losowych kierunkach. Odnowienie: 3 minuty. Stos: 64.",
   "item.pteromod.kapsula_czasu": "Kapsuła Czasu",
-  "item.pteromod.kapsula_czasu.description": "Kliknij prawym przyciskiem, aby teleportować się do miejsca, w którym byłeś 10 sekund wcześniej. Odnowienie: 3 minuty."
+  "item.pteromod.kapsula_czasu.description": "Kliknij prawym przyciskiem, aby teleportować się do miejsca, w którym byłeś 10 sekund wcześniej. Odnowienie: 3 minuty.",
+  "item.pteromod.usuwacz_pajeczyn": "Usuwacz Pajęczyn",
+  "item.pteromod.usuwacz_pajeczyn.description": "Usuwa pajęczyny w obszarze 3×3 wokół gracza. Odnowienie: 10 sekund. Stos: 64.",
+  "item.pteromod.dodawacz_pajeczyn": "Dodawacz Pajęczyn",
+  "item.pteromod.dodawacz_pajeczyn.description": "Po użyciu PPM stawia pajęczyny w obszarze 3×3 wokół wskazanego bloku. Odnowienie: 3 minuty. Stos: 64."
 }
