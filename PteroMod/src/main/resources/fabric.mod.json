@@ -12,6 +12,9 @@
   "entrypoints": {
     "main": [
       "pl.pteromod.PteroMod"
+    ],
+    "client": [
+      "pl.pteromod.PteroModClient"
     ]
   },
   "depends": {
