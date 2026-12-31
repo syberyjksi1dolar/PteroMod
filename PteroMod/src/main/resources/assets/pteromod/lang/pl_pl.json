@@ -60,5 +60,7 @@
   "item.pteromod.dodawacz_pajeczyn": "Dodawacz Pajęczyn",
   "item.pteromod.dodawacz_pajeczyn.description": "Po użyciu PPM stawia pajęczyny w obszarze 3×3 wokół wskazanego bloku. Odnowienie: 3 minuty. Stos: 64.",
   "item.pteromod.szczesliwa_latarnia": "Szczęśliwa Latarnia",
-  "item.pteromod.szczesliwa_latarnia.description": "Musi być trzymana w głównej ręce lub drugiej ręce. Po śmierci masz 90% szans na zachowanie całego ekwipunku, ale Latarnia znika. Jest też 10% szans, że zachowasz ekwipunek, a Latarnia pozostanie."
+  "item.pteromod.szczesliwa_latarnia.description": "Musi być trzymana w głównej ręce lub drugiej ręce. Po śmierci masz 90% szans na zachowanie całego ekwipunku, ale Latarnia znika. Jest też 10% szans, że zachowasz ekwipunek, a Latarnia pozostanie.",
+  "item.pteromod.ultra_elytra": "Ultra Elytra",
+  "item.pteromod.ultra_elytra.description": "Podczas lotu ładuje się o 1% co 0,1 s. Przy 100% zderzenie z bytem w promieniu 5 bloków zamraża go na 3 s i tworzy klatkę z białej wełny 5×5, wysokość 4. Ty otrzymujesz Regenerację II i +3 serca, przeciwnik traci 2 serca. Klatka i premie znikają po 10 s. Bez cooldownu."
 }
