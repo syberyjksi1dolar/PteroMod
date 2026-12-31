@@ -1,6 +1,1 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "minecraft:item/netherite_axe"
-  }
-}
+{"parent":"minecraft:item/handheld","textures":{"layer0":"pteromod:item/siekiera_pterodaktyla"}}

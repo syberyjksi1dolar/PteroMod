@@ -1,6 +1,1 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "minecraft:item/tnt"
-  }
-}
+{"parent":"minecraft:item/generated","textures":{"layer0":"pteromod:item/bomba_mikolaja"}}

@@ -1,6 +1,1 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "minecraft:item/skeleton_skull"
-  }
-}
+{"parent":"minecraft:item/generated","textures":{"layer0":"pteromod:item/czaszka_szczescia"}}
