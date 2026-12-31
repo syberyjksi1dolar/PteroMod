@@ -57,6 +57,14 @@ public final class PteroMod implements ModInitializer {
     private static final Map<UUID, Long> PAD_PS5_SCALE_EXPIRY = new HashMap<>();
     private static final Identifier PAD_PS5_SCALE_MODIFIER = Identifier.fromNamespaceAndPath(MOD_ID, "pad_ps5_scale");
     private static final List<EarthCage> EARTH_CAGES = new ArrayList<>();
+    private static final Map<UUID, Integer> ULTRA_ELYTRA_CHARGE = new HashMap<>();
+    private static final Map<UUID, Long> ULTRA_ELYTRA_BOOST_EXPIRY = new HashMap<>();
+    private static final Identifier ULTRA_ELYTRA_HEALTH = Identifier.fromNamespaceAndPath(MOD_ID, "ultra_elytra_health");
+    private static final List<UltraElytraCage> ULTRA_ELYTRA_CAGES = new ArrayList<>();
+    private static final class UltraElytraCage {
+        final ServerLevel level; final Map<BlockPos, BlockState> original = new LinkedHashMap<>(); final long expiresAt;
+        UltraElytraCage(ServerLevel level, long expiresAt) { this.level = level; this.expiresAt = expiresAt; }
+    }
 
     private static final List<ActiveCage> ACTIVE_CAGES = new ArrayList<>();
     private static final List<PiorunStorm> ACTIVE_PIORUNS = new ArrayList<>();
@@ -210,6 +218,74 @@ public final class PteroMod implements ModInitializer {
                         || y < cage.minY + 0.1 || y > cage.maxY - 0.2) {
                     p.teleportTo(cage.trigger.getX() + 0.5, cage.minY + 1.0, cage.trigger.getZ() + 0.5);
                 }
+            }
+        }
+    }
+
+
+    private static void tickUltraElytra(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Player player : level.players()) {
+                UUID id = player.getUUID();
+                boolean wearing = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(ULTRA_ELYTRA);
+                if (wearing && player.isFallFlying()) {
+                    int charge = Math.min(100, ULTRA_ELYTRA_CHARGE.getOrDefault(id, 0) + 1);
+                    ULTRA_ELYTRA_CHARGE.put(id, charge);
+                    if (charge >= 100 && player.getDeltaMovement().lengthSqr() > 0.01) {
+                        LivingEntity target = level.getEntitiesOfClass(LivingEntity.class,
+                                player.getBoundingBox().inflate(5.0),
+                                e -> e != player && e.isAlive() && e.distanceTo(player) <= 5.0)
+                                .stream().min(java.util.Comparator.comparingDouble(player::distanceTo)).orElse(null);
+                        if (target != null) {
+                            ULTRA_ELYTRA_CHARGE.put(id, 0);
+                            target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 60, 255, false, false, true));
+                            target.hurt(level.damageSources().playerAttack(player), 4.0F);
+                            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 1, false, false, true));
+                            var maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
+                            if (maxHealth != null) {
+                                maxHealth.removeModifier(ULTRA_ELYTRA_HEALTH);
+                                maxHealth.addTransientModifier(new AttributeModifier(ULTRA_ELYTRA_HEALTH, 6.0, AttributeModifier.Operation.ADD_VALUE));
+                                player.setHealth(Math.min(player.getHealth() + 6.0F, (float) maxHealth.getValue()));
+                                ULTRA_ELYTRA_BOOST_EXPIRY.put(id, level.getGameTime() + 200L);
+                            }
+                            UltraElytraCage cage = new UltraElytraCage(level, level.getGameTime() + 200L);
+                            BlockPos center = player.blockPosition();
+                            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y <= 3; y++) {
+                                boolean shell = y == 0 || y == 3 || x == -2 || x == 2 || z == -2 || z == 2;
+                                if (!shell) continue;
+                                BlockPos pos = center.offset(x, y, z);
+                                cage.original.put(pos, level.getBlockState(pos));
+                                level.setBlock(pos, Blocks.WHITE_WOOL.defaultBlockState(), 3);
+                            }
+                            ULTRA_ELYTRA_CAGES.add(cage);
+                            player.sendSystemMessage(Component.literal("Ultra Elytra: moc aktywowana!"));
+                        }
+                    }
+                } else if (!wearing) {
+                    ULTRA_ELYTRA_CHARGE.remove(id);
+                }
+            }
+        }
+        Iterator<UltraElytraCage> cages = ULTRA_ELYTRA_CAGES.iterator();
+        while (cages.hasNext()) {
+            UltraElytraCage cage = cages.next();
+            if (server.getLevel(cage.level.dimension()) == null || cage.level.getGameTime() >= cage.expiresAt) {
+                for (Map.Entry<BlockPos, BlockState> entry : cage.original.entrySet())
+                    cage.level.setBlock(entry.getKey(), entry.getValue(), 3);
+                cages.remove();
+            }
+        }
+        Iterator<Map.Entry<UUID, Long>> boosts = ULTRA_ELYTRA_BOOST_EXPIRY.entrySet().iterator();
+        while (boosts.hasNext()) {
+            Map.Entry<UUID, Long> entry = boosts.next();
+            Player player = server.getPlayerList().getPlayer(entry.getKey());
+            if (player == null || player.level().getGameTime() >= entry.getValue()) {
+                if (player != null) {
+                    var attribute = player.getAttribute(Attributes.MAX_HEALTH);
+                    if (attribute != null) attribute.removeModifier(ULTRA_ELYTRA_HEALTH);
+                    if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
+                }
+                boosts.remove();
             }
         }
     }
@@ -705,6 +781,7 @@ public final class PteroMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             tickCages(server);
             tickEarthCages(server);
+            tickUltraElytra(server);
             tickPioruns(server);
             tickWaterNoodles(server);
             tickBananaGrowths(server);
