@@ -34,6 +34,8 @@
   "item.pteromod.makaron_wodny.description": "Uderzenie zadaje 9,5 obrażeń i nakłada efekt wodny. Gdy cel jest w wodzie, otrzymuje dodatkowe obrażenia co sekundę. Odnowienie: 5 s.",
   "item.pteromod.laptop.description": "Kliknij prawym przyciskiem, aby zamrozić pobliskie istoty w promieniu 10 bloków na 2 sekundy. Odnowienie: 3 minuty.",
   "item.pteromod.pad_ps5.description": "Po trafieniu istoty otrzymujesz Siłę II na 5 s, Odporność II na 7 s i Regenerację III na 5 s oraz zmniejszasz się na 20 s. Odnowienie: 2 min 30 s.",
+  "item.pteromod.mikroskop": "Mikroskop",
+  "item.pteromod.mikroskop.description": "Kliknij prawym przyciskiem, aby zmniejszyć się do wysokości około 1 bloku na 2 minuty. Odnowienie: 5 minut.",
   "item.pteromod.ziemia.description": "Po postawieniu tworzy klatkę 9×9 z premiami: Szybkość III, Siła I, Pośpiech III i Odporność na ogień V. Zniszczenie bloku usuwa klatkę i premie.",
   "item.pteromod.siekiera_pterodaktyla.description": "Specjalna siekiera Pteromod. Obecnie nie ma dodatkowej umiejętności.",
   "item.pteromod.balonik.description": "Specjalny balonik Pteromod. Obecnie nie ma dodatkowej umiejętności.",

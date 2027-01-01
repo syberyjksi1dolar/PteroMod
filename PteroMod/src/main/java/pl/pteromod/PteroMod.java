@@ -56,6 +56,8 @@ public final class PteroMod implements ModInitializer {
     private static final Map<UUID, Long> LACIEK_LAST_BONUS = new HashMap<>();
     private static final Map<UUID, Long> PAD_PS5_SCALE_EXPIRY = new HashMap<>();
     private static final Identifier PAD_PS5_SCALE_MODIFIER = Identifier.fromNamespaceAndPath(MOD_ID, "pad_ps5_scale");
+    private static final Map<UUID, Long> MIKROSKOP_SCALE_EXPIRY = new HashMap<>();
+    private static final Identifier MIKROSKOP_SCALE_MODIFIER = Identifier.fromNamespaceAndPath(MOD_ID, "mikroskop_scale");
     private static final List<EarthCage> EARTH_CAGES = new ArrayList<>();
     private static final Map<UUID, Integer> ULTRA_ELYTRA_CHARGE = new HashMap<>();
     private static final Map<UUID, Long> ULTRA_ELYTRA_BOOST_EXPIRY = new HashMap<>();
@@ -107,6 +109,7 @@ public final class PteroMod implements ModInitializer {
     public static final Item MAKARON_WODNY = registerItem("makaron_wodny", new Item.Properties().stacksTo(1));
     public static final Item LAPTOP = registerItem("laptop", new Item.Properties().stacksTo(1));
     public static final Item PAD_PS5 = registerItem("pad_ps5", new Item.Properties().stacksTo(1));
+    public static final Item MIKROSKOP = registerItem("mikroskop", new Item.Properties().stacksTo(1));
     public static final Item SIEKIERA_PTERODAKTYLA = registerItem("siekiera_pterodaktyla", new Item.Properties().stacksTo(1));
     public static final Item BALONIK = registerItem("balonik", new Item.Properties().stacksTo(16));
     public static final Item NIEBIESKA_BUTELKA = registerItem("niebieska_butelka", new Item.Properties().stacksTo(64));
@@ -400,6 +403,7 @@ public final class PteroMod implements ModInitializer {
                     output.accept(MAKARON_WODNY);
                     output.accept(LAPTOP);
                     output.accept(PAD_PS5);
+                    output.accept(MIKROSKOP);
                     output.accept(ZIEMIA);
                     output.accept(SIEKIERA_PTERODAKTYLA);
                     output.accept(BALONIK);
@@ -687,6 +691,28 @@ public final class PteroMod implements ModInitializer {
             if (!player.getAbilities().instabuild) held.shrink(1);
             return InteractionResult.SUCCESS;
         });
+        // Microscope: shrink the user to approximately one block tall for two minutes.
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            if (hand != net.minecraft.world.InteractionHand.MAIN_HAND
+                    || !player.getItemInHand(hand).is(MIKROSKOP)) return InteractionResult.PASS;
+            if (world.isClientSide()) return InteractionResult.SUCCESS;
+            if (isCustomCooldownActive(player, "mikroskop", world.getGameTime())) {
+                player.sendSystemMessage(Component.literal("Mikroskop: umiejętność odnawia się przez 5 minut."));
+                return InteractionResult.FAIL;
+            }
+            var scaleAttribute = player.getAttribute(Attributes.SCALE);
+            if (scaleAttribute != null) {
+                scaleAttribute.removeModifier(MIKROSKOP_SCALE_MODIFIER);
+                // 1.8-block player * 0.55 scale is approximately one block tall.
+                scaleAttribute.addTransientModifier(new AttributeModifier(
+                        MIKROSKOP_SCALE_MODIFIER, -0.45, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+                MIKROSKOP_SCALE_EXPIRY.put(player.getUUID(), world.getGameTime() + 20L * 120L);
+            }
+            startCustomCooldown(player, "mikroskop", world.getGameTime(), 20 * 300);
+            player.sendSystemMessage(Component.literal("Mikroskop: zmniejszono cię na 2 minuty!"));
+            return InteractionResult.SUCCESS;
+        });
+
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, damageSource) -> {
             if (damageSource.getEntity() instanceof Player killer && killer.getMainHandItem().is(LODOWY_MIECZ)) {
                 int kills = ICE_SWORD_KILLS.merge(killer.getUUID(), 1, Integer::sum);
@@ -821,6 +847,20 @@ public final class PteroMod implements ModInitializer {
                     rodIterator.remove();
                 }
             }
+            Iterator<Map.Entry<UUID, Long>> microscopeIterator = MIKROSKOP_SCALE_EXPIRY.entrySet().iterator();
+            while (microscopeIterator.hasNext()) {
+                Map.Entry<UUID, Long> entry = microscopeIterator.next();
+                Player scaledPlayer = server.getPlayerList().getPlayer(entry.getKey());
+                if (scaledPlayer == null || scaledPlayer.level().getGameTime() >= entry.getValue()) {
+                    if (scaledPlayer != null) {
+                        var scaleAttribute = scaledPlayer.getAttribute(Attributes.SCALE);
+                        if (scaleAttribute != null) scaleAttribute.removeModifier(MIKROSKOP_SCALE_MODIFIER);
+                        scaledPlayer.sendSystemMessage(Component.literal("Mikroskop: wróciłeś do normalnego rozmiaru."));
+                    }
+                    microscopeIterator.remove();
+                }
+            }
+
             Iterator<Map.Entry<UUID, Long>> scaleIterator = PAD_PS5_SCALE_EXPIRY.entrySet().iterator();
             while (scaleIterator.hasNext()) {
                 Map.Entry<UUID, Long> entry = scaleIterator.next();

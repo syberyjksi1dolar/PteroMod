@@ -21,6 +21,7 @@ public final class PteroModClient implements ClientModInitializer {
                 Map.entry(PteroMod.MAKARON_WODNY, "item.pteromod.makaron_wodny.description"),
                 Map.entry(PteroMod.LAPTOP, "item.pteromod.laptop.description"),
                 Map.entry(PteroMod.PAD_PS5, "item.pteromod.pad_ps5.description"),
+                Map.entry(PteroMod.MIKROSKOP, "item.pteromod.mikroskop.description"),
                 Map.entry(PteroMod.ZIEMIA, "item.pteromod.ziemia.description"),
                 Map.entry(PteroMod.SIEKIERA_PTERODAKTYLA, "item.pteromod.siekiera_pterodaktyla.description"),
                 Map.entry(PteroMod.BALONIK, "item.pteromod.balonik.description"),
