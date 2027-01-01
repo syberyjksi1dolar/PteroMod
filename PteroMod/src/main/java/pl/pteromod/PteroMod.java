@@ -135,8 +135,10 @@ public final class PteroMod implements ModInitializer {
     private static Item registerUltraElytra() {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, "ultra_elytra"));
         Item.Properties properties = new Item.Properties().setId(key).durability(432)
-                .component(net.minecraft.core.component.DataComponents.GLIDER, Items.ELYTRA.components().get(net.minecraft.core.component.DataComponents.GLIDER))
-                .component(net.minecraft.core.component.DataComponents.EQUIPPABLE, Items.ELYTRA.components().get(net.minecraft.core.component.DataComponents.EQUIPPABLE));
+                .delayedComponent(net.minecraft.core.component.DataComponents.GLIDER,
+                        registries -> Items.ELYTRA.components().get(net.minecraft.core.component.DataComponents.GLIDER))
+                .delayedComponent(net.minecraft.core.component.DataComponents.EQUIPPABLE,
+                        registries -> Items.ELYTRA.components().get(net.minecraft.core.component.DataComponents.EQUIPPABLE));
         return Registry.register(BuiltInRegistries.ITEM, key, new Item(properties));
     }
     public static final Item ULTRA_ELYTRA = registerUltraElytra();
